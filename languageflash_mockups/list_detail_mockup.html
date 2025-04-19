@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vocab List - Greek Basics</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f5f7fa;
+    }
+    header {
+      background-color: #2196f3;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+      font-size: 1.25rem;
+      position: relative;
+    }
+    .back-button {
+      position: absolute;
+      left: 1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: white;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .container {
+      padding: 1rem;
+    }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .section-header h2 {
+      margin: 0;
+      font-size: 1.2rem;
+    }
+    .button {
+      background-color: #2196f3;
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .word-list {
+      background-color: white;
+      border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      padding: 1rem;
+    }
+    .word-item, .word-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid #eee;
+    }
+    .word-header {
+      font-weight: bold;
+      color: #555;
+    }
+    .word-item:last-child {
+      border-bottom: none;
+    }
+    .word-item.verb div:first-child {
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .verb-tag {
+      font-size: 0.8rem;
+      color: #2196f3;
+      margin-left: 0.25rem;
+    }
+    .tenses {
+      display: none;
+      font-size: 0.8rem;
+      color: #666;
+      margin-top: 0.25rem;
+    }
+    .footer-buttons {
+      margin-top: 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .footer-buttons .button {
+      padding: 0.75rem 2rem;
+      font-size: 1rem;
+      margin-bottom: 1rem;
+    }
+    .input-field {
+      width: 45%;
+      padding: 0.25rem;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      margin: 0.25rem 0;
+    }
+    .input-row {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+    }
+    .verb-inputs {
+      display: none;
+      flex-direction: column;
+      width: 100%;
+    }
+    .checkbox {
+      margin: 0.5rem 0;
+    }
+  </style>
+  <script>
+    function addWordRow() {
+      const list = document.getElementById('wordList');
+      const newRow = document.createElement('div');
+      newRow.className = 'word-item';
+      newRow.style.flexDirection = 'column';
+      newRow.style.alignItems = 'flex-start';
+
+      const inputRow = document.createElement('div');
+      inputRow.className = 'input-row';
+
+      const wordInput = document.createElement('input');
+      wordInput.className = 'input-field';
+      wordInput.placeholder = 'Word';
+
+      const translationInput = document.createElement('input');
+      translationInput.className = 'input-field';
+      translationInput.placeholder = 'Translation';
+
+      inputRow.appendChild(wordInput);
+      inputRow.appendChild(translationInput);
+
+      const verbInputs = document.createElement('div');
+      verbInputs.className = 'verb-inputs';
+
+      const pastInput = document.createElement('input');
+      pastInput.className = 'input-field';
+      pastInput.placeholder = 'Past';
+
+      const presentInput = document.createElement('input');
+      presentInput.className = 'input-field';
+      presentInput.placeholder = 'Present (or infinitive)';
+
+      const futureInput = document.createElement('input');
+      futureInput.className = 'input-field';
+      futureInput.placeholder = 'Future';
+
+      verbInputs.appendChild(pastInput);
+      verbInputs.appendChild(presentInput);
+      verbInputs.appendChild(futureInput);
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.onchange = function () {
+        const isVerb = this.checked;
+        verbInputs.style.display = isVerb ? 'flex' : 'none';
+        wordInput.style.display = isVerb ? 'none' : 'block';
+        translationInput.style.display = 'block';
+      };
+
+      const label = document.createElement('label');
+      label.className = 'checkbox';
+      label.appendChild(checkbox);
+      label.appendChild(document.createTextNode(' Is a verb'));
+
+      translationInput.addEventListener('blur', () => {
+        if (translationInput.value.trim() === '') {
+          alert('Please enter a translation before leaving this field.');
+          translationInput.focus();
+        } else if (checkbox.checked) {
+          if (!pastInput.value.trim() || !presentInput.value.trim() || !futureInput.value.trim()) {
+            alert('Please complete all verb tenses (past, present, future).');
+          }
+        } else if (!wordInput.value.trim()) {
+          alert('Please enter the word.');
+          wordInput.focus();
+        }
+      });
+
+      newRow.appendChild(inputRow);
+      newRow.appendChild(label);
+      newRow.appendChild(verbInputs);
+      list.appendChild(newRow);
+    }
+
+    function toggleTenses(element) {
+      const tenses = element.querySelector(".tenses");
+      if (tenses) {
+        tenses.style.display = tenses.style.display === "none" ? "block" : "none";
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <button class="back-button" onclick="window.location.href='home_screen_mockup.html'">&#8592; Back</button>
+    Greek Basics
+  </header>
+  <div class="container">
+    <div class="section-header">
+      <h2>Words</h2>
+      <button class="button" onclick="addWordRow()">+ Add Word</button>
+    </div>
+    <div class="word-list" id="wordList">
+      <div class="word-header">
+        <div>Word</div>
+        <div>Translation</div>
+      </div>
+      <div class="word-item verb" onclick="toggleTenses(this)">
+        <div>
+          είμαι <span class="verb-tag">(v)</span>
+          <div class="tenses">ήμουν | είμαι | θα είμαι</div>
+        </div>
+        <div>to be</div>
+      </div>
+    </div>
+    <div class="footer-buttons">
+      <button class="button" onclick="alert('Start reviewing flashcards')">Review Flashcards</button>
+    </div>
+  </div>
+</body>
+</html>

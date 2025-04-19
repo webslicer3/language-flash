@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LanguageFlash - Home</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f0f2f5;
+    }
+    header {
+      text-align: center;
+      padding: 1rem 0;
+      background-color: #2196f3;
+      color: white;
+      font-size: 1.25rem;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .container {
+      padding: 1rem;
+    }
+    .language-section {
+      margin-bottom: 2rem;
+    }
+    .language-title {
+      font-size: 1.25rem;
+      margin-bottom: 0.5rem;
+      border-bottom: 1px solid #ccc;
+      color: #333;
+    }
+    .list-card {
+      background: white;
+      padding: 0.75rem 1rem;
+      margin-bottom: 0.5rem;
+      border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+    .list-card:hover {
+      background-color: #e8f0fe;
+    }
+    .fab {
+      position: fixed;
+      bottom: 70px;
+      right: 20px;
+      background-color: #2196f3;
+      color: white;
+      border: none;
+      padding: 1rem;
+      border-radius: 50%;
+      font-size: 1.5rem;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+      cursor: pointer;
+    }
+    .navbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 60px;
+      background-color: #ffffff;
+      border-top: 1px solid #ddd;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+    }
+    .nav-item {
+      color: #2196f3;
+      font-size: 1rem;
+      text-align: center;
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.5);
+      justify-content: center;
+      align-items: center;
+      z-index: 200;
+    }
+    .modal-content {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 10px;
+      width: 90%;
+      max-width: 400px;
+    }
+    .modal-content input,
+    .modal-content select {
+      width: 100%;
+      padding: 0.5rem;
+      margin: 0.5rem 0;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    .modal-buttons {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 1rem;
+    }
+    .modal-buttons button {
+      margin-left: 1rem;
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .cancel-button {
+      background: #ddd;
+    }
+    .save-button {
+      background: #2196f3;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+  <header>My Vocab Lists</header>
+  <div class="container">
+    <section class="language-section">
+      <div class="language-title">Greek</div>
+      <div class="list-card" onclick="location.href='list_detail_mockup.html'">Greek Basics</div>
+    </section>
+  </div>
+  <button class="fab" onclick="openModal()">+</button>
+  <nav class="navbar">
+    <div class="nav-item">Vocab Lists</div>
+    <div class="nav-item">Flashcards</div>
+    <div class="nav-item">Settings</div>
+  </nav>
+  <div id="modal" class="modal">
+    <div class="modal-content">
+      <h3>Create New Vocab List</h3>
+      <input type="text" id="listName" placeholder="List Name">
+      <select id="languageSelect" onchange="toggleCustomLanguageField()">
+        <option value="">Select Language</option>
+        <option value="custom">Custom</option>
+        <option value="el">Greek</option>
+        <option value="es">Spanish</option>
+        <option value="fr">French</option>
+        <option value="de">German</option>
+      </select>
+      <input type="text" id="customLanguage" placeholder="Enter Language Name" style="display:none">
+      <div class="modal-buttons">
+        <button class="cancel-button" onclick="closeModal()">Cancel</button>
+        <button class="save-button" onclick="saveList()">Save</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    function openModal() { document.getElementById("modal").style.display = "flex"; }
+    function closeModal() { document.getElementById("modal").style.display = "none"; }
+    function toggleCustomLanguageField() {
+      const langSelect = document.getElementById("languageSelect");
+      const customInput = document.getElementById("customLanguage");
+      customInput.style.display = langSelect.value === "custom" ? "block" : "none";
+    }
+    function saveList() {
+      const name = document.getElementById("listName").value.trim();
+      const selectedCode = document.getElementById("languageSelect").value;
+      const customLanguage = document.getElementById("customLanguage").value.trim();
+      if (!name || (selectedCode === "" || (selectedCode === "custom" && !customLanguage))) {
+        alert("Please fill out all fields.");
+        return;
+      }
+      const language = selectedCode === "custom" ? customLanguage : lookupLanguageName(selectedCode);
+      const languageCode = selectedCode === "custom" ? "" : selectedCode;
+      alert(`Created list: ${name}\nLanguage: ${language}\nCode: ${languageCode}`);
+      closeModal();
+    }
+    function lookupLanguageName(code) {
+      const map = { el: "Greek", es: "Spanish", fr: "French", de: "German" };
+      return map[code] || "";
+    }
+  </script>
+</body>
+</html>
