@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
 
 class InlineAddWord extends StatefulWidget {
   final String listId;
@@ -42,9 +43,9 @@ class _InlineAddWordState extends State<InlineAddWord> {
 
       if (_isVerb) {
         wordData.addAll({
-          'past': _pastController.text.trim(),
-          'present': _presentController.text.trim(),
-          'future': _futureController.text.trim(),
+          'past': _pastController.text.trim().isEmpty ? '-' : _pastController.text.trim(),
+          'present': _presentController.text.trim().isEmpty ? '-' : _presentController.text.trim(),
+          'future': _futureController.text.trim().isEmpty ? '-' : _futureController.text.trim(),
         });
       }
 
@@ -111,6 +112,9 @@ class _InlineAddWordState extends State<InlineAddWord> {
                         hintText: 'Word',
                         border: InputBorder.none,
                       ),
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(30),
+                      ],
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
                           return 'Please enter a word';
@@ -128,6 +132,9 @@ class _InlineAddWordState extends State<InlineAddWord> {
                         border: InputBorder.none,
                       ),
                       textAlign: TextAlign.end,
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(30),
+                      ],
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
                           return 'Please enter a translation';
@@ -189,6 +196,15 @@ class _InlineAddWordState extends State<InlineAddWord> {
                           hintText: 'Past',
                           border: InputBorder.none,
                         ),
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(30),
+                        ],
+                        validator: (value) {
+                          if (_isVerb && (value == null || value.trim().isEmpty)) {
+                            return 'Please enter at least one tense';
+                          }
+                          return null;
+                        },
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -199,6 +215,9 @@ class _InlineAddWordState extends State<InlineAddWord> {
                           hintText: 'Present',
                           border: InputBorder.none,
                         ),
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(30),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -209,6 +228,9 @@ class _InlineAddWordState extends State<InlineAddWord> {
                           hintText: 'Future',
                           border: InputBorder.none,
                         ),
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(30),
+                        ],
                       ),
                     ),
                   ],

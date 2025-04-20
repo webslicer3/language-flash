@@ -41,16 +41,21 @@ class _WordCardState extends State<WordCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     flex: 1,
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          widget.word['word'],
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w500,
+                        Flexible(
+                          child: Text(
+                            widget.word['word'],
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            softWrap: true,
                           ),
                         ),
                         if (isVerb)
@@ -65,6 +70,7 @@ class _WordCardState extends State<WordCard> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 16),
                   Expanded(
                     flex: 1,
                     child: Text(
@@ -74,6 +80,7 @@ class _WordCardState extends State<WordCard> {
                         color: Colors.grey.shade700,
                       ),
                       textAlign: TextAlign.end,
+                      softWrap: true,
                     ),
                   ),
                 ],

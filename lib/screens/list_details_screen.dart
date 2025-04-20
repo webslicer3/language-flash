@@ -17,17 +17,17 @@ extension WordSortOptionExtension on WordSortOption {
   String get displayName {
     switch (this) {
       case WordSortOption.newestFirst:
-        return 'Newest First';
+        return 'Newest';
       case WordSortOption.oldestFirst:
-        return 'Oldest First';
+        return 'Oldest';
       case WordSortOption.alphabeticalAZ:
         return 'A to Z';
       case WordSortOption.alphabeticalZA:
         return 'Z to A';
       case WordSortOption.easiestFirst:
-        return 'Easiest First';
+        return 'Easiest';
       case WordSortOption.hardestFirst:
-        return 'Hardest First';
+        return 'Hardest';
     }
   }
 }
@@ -82,9 +82,21 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
-          widget.listTitle,
-          style: const TextStyle(color: Colors.white, fontSize: 24),
+        title: Row(
+          children: [
+            Text(
+              widget.listTitle,
+              style: const TextStyle(color: Colors.white, fontSize: 24),
+            ),
+            const Spacer(),
+            IconButton(
+              onPressed: () {
+                // TODO: Implement CSV upload
+              },
+              icon: const Icon(Icons.upload_file, color: Colors.white),
+              tooltip: 'Import CSV',
+            ),
+          ],
         ),
         backgroundColor: Colors.blue,
       ),
@@ -118,28 +130,43 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     ),
                     Row(
                       children: [
-                        DropdownButton<WordSortOption>(
-                          value: _currentSort,
-                          onChanged: (WordSortOption? newValue) {
-                            if (newValue != null) {
-                              setState(() => _currentSort = newValue);
-                            }
-                          },
-                          items: WordSortOption.values
-                              .map<DropdownMenuItem<WordSortOption>>(
-                                  (WordSortOption value) {
-                            return DropdownMenuItem<WordSortOption>(
-                              value: value,
-                              child: Text(value.displayName),
-                            );
-                          }).toList(),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.blue.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.blue.shade200,
+                              width: 1,
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: DropdownButton<WordSortOption>(
+                              value: _currentSort,
+                              underline: const SizedBox(),
+                              icon: const Icon(Icons.sort),
+                              onChanged: (WordSortOption? newValue) {
+                                if (newValue != null) {
+                                  setState(() => _currentSort = newValue);
+                                }
+                              },
+                              items: WordSortOption.values
+                                  .map<DropdownMenuItem<WordSortOption>>(
+                                      (WordSortOption value) {
+                                return DropdownMenuItem<WordSortOption>(
+                                  value: value,
+                                  child: Text(value.displayName),
+                                );
+                              }).toList(),
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 16),
-                        ElevatedButton.icon(
+                        FilledButton.icon(
                           onPressed: () => setState(() => _isAddingWord = true),
                           icon: const Icon(Icons.add),
                           label: const Text('Add Word'),
-                          style: ElevatedButton.styleFrom(
+                          style: FilledButton.styleFrom(
                             backgroundColor: Colors.blue,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(
