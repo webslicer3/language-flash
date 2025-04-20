@@ -37,6 +37,7 @@ class _InlineAddWordState extends State<InlineAddWord> {
         'translation': _translationController.text.trim(),
         'isVerb': _isVerb,
         'createdAt': FieldValue.serverTimestamp(),
+        'ease': 2.5,
       };
 
       if (_isVerb) {

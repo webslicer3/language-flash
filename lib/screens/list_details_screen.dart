@@ -4,6 +4,34 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/word_card.dart';
 import '../widgets/inline_add_word.dart';
 
+enum WordSortOption {
+  newestFirst,
+  oldestFirst,
+  alphabeticalAZ,
+  alphabeticalZA,
+  easiestFirst,
+  hardestFirst,
+}
+
+extension WordSortOptionExtension on WordSortOption {
+  String get displayName {
+    switch (this) {
+      case WordSortOption.newestFirst:
+        return 'Newest First';
+      case WordSortOption.oldestFirst:
+        return 'Oldest First';
+      case WordSortOption.alphabeticalAZ:
+        return 'A to Z';
+      case WordSortOption.alphabeticalZA:
+        return 'Z to A';
+      case WordSortOption.easiestFirst:
+        return 'Easiest First';
+      case WordSortOption.hardestFirst:
+        return 'Hardest First';
+    }
+  }
+}
+
 class ListDetailsScreen extends StatefulWidget {
   final String listId;
   final String listTitle;
@@ -20,6 +48,31 @@ class ListDetailsScreen extends StatefulWidget {
 
 class _ListDetailsScreenState extends State<ListDetailsScreen> {
   bool _isAddingWord = false;
+  WordSortOption _currentSort = WordSortOption.newestFirst;
+
+  Query<Map<String, dynamic>> _getFilteredQuery() {
+    final baseQuery = FirebaseFirestore.instance
+        .collection('users')
+        .doc(FirebaseAuth.instance.currentUser?.uid)
+        .collection('vocabLists')
+        .doc(widget.listId)
+        .collection('words');
+
+    switch (_currentSort) {
+      case WordSortOption.newestFirst:
+        return baseQuery.orderBy('createdAt', descending: true);
+      case WordSortOption.oldestFirst:
+        return baseQuery.orderBy('createdAt', descending: false);
+      case WordSortOption.alphabeticalAZ:
+        return baseQuery.orderBy('word', descending: false);
+      case WordSortOption.alphabeticalZA:
+        return baseQuery.orderBy('word', descending: true);
+      case WordSortOption.easiestFirst:
+        return baseQuery.orderBy('ease', descending: false);
+      case WordSortOption.hardestFirst:
+        return baseQuery.orderBy('ease', descending: true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,14 +89,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
         backgroundColor: Colors.blue,
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('users')
-            .doc(FirebaseAuth.instance.currentUser?.uid)
-            .collection('vocabLists')
-            .doc(widget.listId)
-            .collection('words')
-            .orderBy('createdAt', descending: true)
-            .snapshots(),
+        stream: _getFilteredQuery().snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(child: Text('Error: ${snapshot.error}'));
@@ -70,33 +116,51 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    ElevatedButton.icon(
-                      onPressed: () => setState(() => _isAddingWord = true),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add Word'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
+                    Row(
+                      children: [
+                        DropdownButton<WordSortOption>(
+                          value: _currentSort,
+                          onChanged: (WordSortOption? newValue) {
+                            if (newValue != null) {
+                              setState(() => _currentSort = newValue);
+                            }
+                          },
+                          items: WordSortOption.values
+                              .map<DropdownMenuItem<WordSortOption>>(
+                                  (WordSortOption value) {
+                            return DropdownMenuItem<WordSortOption>(
+                              value: value,
+                              child: Text(value.displayName),
+                            );
+                          }).toList(),
                         ),
-                      ),
+                        const SizedBox(width: 16),
+                        ElevatedButton.icon(
+                          onPressed: () => setState(() => _isAddingWord = true),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Word'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.blue,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
+              if (_isAddingWord)
+                InlineAddWord(
+                  listId: widget.listId,
+                  onComplete: () => setState(() => _isAddingWord = false),
+                ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    if (_isAddingWord)
-                      InlineAddWord(
-                        listId: widget.listId,
-                        onComplete: () => setState(() => _isAddingWord = false),
-                      ),
-                    if (words.isEmpty && !_isAddingWord)
-                      Center(
+                child: words.isEmpty && !_isAddingWord
+                    ? Center(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -122,14 +186,104 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                             ),
                           ],
                         ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: words.length,
+                        itemBuilder: (context, index) {
+                          final wordDoc = words[index];
+                          final wordData = wordDoc.data() as Map<String, dynamic>;
+                          return Dismissible(
+                            key: Key(wordDoc.id),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 20.0),
+                              color: Colors.red,
+                              child: const Icon(
+                                Icons.delete,
+                                color: Colors.white,
+                              ),
+                            ),
+                            confirmDismiss: (direction) async {
+                              return await showDialog(
+                                context: context,
+                                builder: (BuildContext context) {
+                                  return AlertDialog(
+                                    title: const Text("Confirm Delete"),
+                                    content: Text(
+                                      "Are you sure you want to delete '${wordData['word']}'?",
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.of(context).pop(false),
+                                        child: const Text("CANCEL"),
+                                      ),
+                                      TextButton(
+                                        onPressed: () => Navigator.of(context).pop(true),
+                                        child: const Text(
+                                          "DELETE",
+                                          style: TextStyle(color: Colors.red),
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              );
+                            },
+                            onDismissed: (direction) async {
+                              try {
+                                await FirebaseFirestore.instance
+                                    .collection('users')
+                                    .doc(FirebaseAuth.instance.currentUser?.uid)
+                                    .collection('vocabLists')
+                                    .doc(widget.listId)
+                                    .collection('words')
+                                    .doc(wordDoc.id)
+                                    .delete();
+
+                                if (!mounted) return;
+
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text("'${wordData['word']}' deleted"),
+                                    action: SnackBarAction(
+                                      label: 'UNDO',
+                                      onPressed: () async {
+                                        if (!mounted) return;
+                                        await FirebaseFirestore.instance
+                                            .collection('users')
+                                            .doc(FirebaseAuth.instance.currentUser?.uid)
+                                            .collection('vocabLists')
+                                            .doc(widget.listId)
+                                            .collection('words')
+                                            .doc(wordDoc.id)
+                                            .set(wordData);
+                                      },
+                                    ),
+                                  ),
+                                );
+                              } catch (e) {
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Error deleting word: $e'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 8.0),
+                              child: WordCard(
+                                wordId: wordDoc.id,
+                                listId: widget.listId,
+                                word: wordData,
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ...words.map((word) => WordCard(
-                          word: word.data() as Map<String, dynamic>,
-                          wordId: word.id,
-                          listId: widget.listId,
-                        )),
-                  ],
-                ),
               ),
               Padding(
                 padding: const EdgeInsets.all(16),

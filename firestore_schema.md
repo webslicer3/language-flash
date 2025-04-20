@@ -47,6 +47,8 @@ This schema supports vocab lists, flashcards (including verbs with tense support
 | present       | string    | Present tense (if verb)                 |
 | future        | string    | Future tense (if verb)                  |
 | gender        | string    | Optional (e.g., "m", "f", "n")          |
+| ease          | number    | Ease factor for spaced repetition (default: 2.5) |
+| createdAt     | timestamp | When the word was added to the list     |
 
 ---
 
