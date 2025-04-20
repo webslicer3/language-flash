@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/word_card.dart';
 import '../widgets/inline_add_word.dart';
+import 'flashcard_details_screen.dart';
 
 enum WordSortOption {
   newestFirst,
@@ -314,23 +315,32 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: ElevatedButton(
+                child: FilledButton.icon(
                   onPressed: () {
-                    // TODO: Implement flashcard review
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => FlashcardDetailsScreen(
+                          listId: widget.listId,
+                          listTitle: widget.listTitle,
+                        ),
+                      ),
+                    );
                   },
-                  style: ElevatedButton.styleFrom(
+                  icon: const Icon(Icons.flip),
+                  label: const Text(
+                    'Review Flashcards',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: FilledButton.styleFrom(
                     backgroundColor: Colors.blue,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Review Flashcards',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
