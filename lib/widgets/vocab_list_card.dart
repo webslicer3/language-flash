@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../screens/list_details_screen.dart';
 
 class VocabListCard extends StatelessWidget {
   final Map<String, dynamic> listData;
@@ -16,7 +17,15 @@ class VocabListCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8.0),
       child: InkWell(
         onTap: () {
-          // TODO: Navigate to list detail screen
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => ListDetailsScreen(
+                listId: listId,
+                listTitle: listData['title'],
+              ),
+            ),
+          );
         },
         child: Padding(
           padding: const EdgeInsets.all(16.0),

@@ -1,33 +1,51 @@
 import 'package:flutter/material.dart';
 import '../widgets/auth_form.dart';
 
-class AuthScreen extends StatelessWidget {
+class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
 
   @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  bool _isLogin = true;
+
+  @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Language Flash',
-              style: TextStyle(color: Colors.white, fontSize: 24)),
-          backgroundColor: Colors.blue,
-          bottom: const TabBar(
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
-            indicatorColor: Colors.white,
-            tabs: [
-              Tab(text: 'Login'),
-              Tab(text: 'Sign Up'),
+    return Scaffold(
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.blue.shade700,
+              Colors.blue.shade500,
             ],
           ),
         ),
-        body: const TabBarView(
-          children: [
-            AuthForm(isLogin: true),
-            AuthForm(isLogin: false),
-          ],
+        child: Center(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  'Language Flash',
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 40),
+                AuthForm(
+                  isLogin: _isLogin,
+                  onToggleMode: () => setState(() => _isLogin = !_isLogin),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
