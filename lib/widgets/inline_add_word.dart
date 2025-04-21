@@ -6,11 +6,15 @@ import 'package:flutter/services.dart';
 class InlineAddWord extends StatefulWidget {
   final String listId;
   final VoidCallback onComplete;
+  final bool addMultiple;
+  final VoidCallback onWordAdded;
 
   const InlineAddWord({
     super.key,
     required this.listId,
     required this.onComplete,
+    required this.addMultiple,
+    required this.onWordAdded,
   });
 
   @override
@@ -26,6 +30,27 @@ class _InlineAddWordState extends State<InlineAddWord> {
   final _futureController = TextEditingController();
   bool _isVerb = false;
   bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _wordController.dispose();
+    _translationController.dispose();
+    _pastController.dispose();
+    _presentController.dispose();
+    _futureController.dispose();
+    super.dispose();
+  }
+
+  void _resetForm() {
+    _wordController.clear();
+    _translationController.clear();
+    _pastController.clear();
+    _presentController.clear();
+    _futureController.clear();
+    setState(() {
+      _isVerb = false;
+    });
+  }
 
   Future<void> _submitForm() async {
     if (!_formKey.currentState!.validate()) return;
@@ -57,7 +82,13 @@ class _InlineAddWordState extends State<InlineAddWord> {
           .collection('words')
           .add(wordData);
 
-      widget.onComplete();
+      widget.onWordAdded();
+      
+      if (widget.addMultiple) {
+        _resetForm();
+      } else {
+        widget.onComplete();
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -72,16 +103,6 @@ class _InlineAddWordState extends State<InlineAddWord> {
         setState(() => _isLoading = false);
       }
     }
-  }
-
-  @override
-  void dispose() {
-    _wordController.dispose();
-    _translationController.dispose();
-    _pastController.dispose();
-    _presentController.dispose();
-    _futureController.dispose();
-    super.dispose();
   }
 
   @override

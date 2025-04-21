@@ -49,7 +49,10 @@ class ListDetailsScreen extends StatefulWidget {
 
 class _ListDetailsScreenState extends State<ListDetailsScreen> {
   bool _isAddingWord = false;
+  bool _addMultiple = false;
   WordSortOption _currentSort = WordSortOption.newestFirst;
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _addWordKey = GlobalKey();
 
   Query<Map<String, dynamic>> _getFilteredQuery() {
     final baseQuery = FirebaseFirestore.instance
@@ -61,9 +64,9 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
 
     switch (_currentSort) {
       case WordSortOption.newestFirst:
-        return baseQuery.orderBy('createdAt', descending: true);
-      case WordSortOption.oldestFirst:
         return baseQuery.orderBy('createdAt', descending: false);
+      case WordSortOption.oldestFirst:
+        return baseQuery.orderBy('createdAt', descending: true);
       case WordSortOption.alphabeticalAZ:
         return baseQuery.orderBy('word', descending: false);
       case WordSortOption.alphabeticalZA:
@@ -73,6 +76,29 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       case WordSortOption.hardestFirst:
         return baseQuery.orderBy('ease', descending: true);
     }
+  }
+
+  void _scrollToBottom() {
+    // Wait for the next frame to ensure the widget is laid out
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        final RenderBox? renderBox = _addWordKey.currentContext?.findRenderObject() as RenderBox?;
+        if (renderBox != null) {
+          final position = renderBox.localToGlobal(Offset.zero);
+          _scrollController.animateTo(
+            _scrollController.offset + position.dy - MediaQuery.of(context).size.height + renderBox.size.height + 120,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   @override
@@ -153,7 +179,13 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     ),
                     const SizedBox(width: 16),
                     FilledButton.icon(
-                      onPressed: () => setState(() => _isAddingWord = true),
+                      onPressed: () {
+                        setState(() => _isAddingWord = true);
+                        // Wait for the widget to be built before scrolling
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          _scrollToBottom();
+                        });
+                      },
                       icon: const Icon(Icons.add),
                       label: const Text('Add Word'),
                       style: FilledButton.styleFrom(
@@ -198,13 +230,56 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                         ),
                       )
                     : ListView.builder(
+                        controller: _scrollController,
                         padding: const EdgeInsets.all(16),
                         itemCount: words.length + (_isAddingWord ? 1 : 0),
                         itemBuilder: (context, index) {
                           if (_isAddingWord && index == words.length) {
-                            return InlineAddWord(
-                              listId: widget.listId,
-                              onComplete: () => setState(() => _isAddingWord = false),
+                            return Column(
+                              key: _addWordKey,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                InlineAddWord(
+                                  key: ValueKey('add_word_form_$_addMultiple'),
+                                  listId: widget.listId,
+                                  onComplete: () => setState(() => _isAddingWord = false),
+                                  addMultiple: _addMultiple,
+                                  onWordAdded: () {
+                                    if (_addMultiple) {
+                                      _scrollToBottom();
+                                    }
+                                  },
+                                ),
+                                if (_isAddingWord) Padding(
+                                  padding: const EdgeInsets.only(right: 16, top: 4),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      StatefulBuilder(
+                                        builder: (context, setCheckboxState) {
+                                          return Checkbox(
+                                            value: _addMultiple,
+                                            onChanged: (value) {
+                                              setCheckboxState(() {
+                                                setState(() {
+                                                  _addMultiple = value ?? false;
+                                                });
+                                              });
+                                            },
+                                          );
+                                        },
+                                      ),
+                                      Text(
+                                        'add multiple',
+                                        style: TextStyle(
+                                          color: Colors.grey.shade600,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             );
                           }
                           final wordDoc = words[index];
