@@ -83,22 +83,20 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Row(
-          children: [
-            Text(
-              widget.listTitle,
-              style: const TextStyle(color: Colors.white, fontSize: 24),
-            ),
-            const Spacer(),
-            IconButton(
-              onPressed: () {
-                // TODO: Implement CSV upload
-              },
-              icon: const Icon(Icons.upload_file, color: Colors.white),
-              tooltip: 'Import CSV',
-            ),
-          ],
+        centerTitle: true,
+        title: Text(
+          widget.listTitle,
+          style: const TextStyle(color: Colors.white, fontSize: 24),
         ),
+        actions: [
+          IconButton(
+            onPressed: () {
+              // TODO: Implement CSV upload
+            },
+            icon: const Icon(Icons.upload_file, color: Colors.white),
+            tooltip: 'Import CSV',
+          ),
+        ],
         backgroundColor: Colors.blue,
       ),
       body: StreamBuilder<QuerySnapshot>(
@@ -122,70 +120,54 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Words',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.blue.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.blue.shade200,
+                          width: 1,
+                        ),
                       ),
-                    ),
-                    Row(
-                      children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Colors.blue.shade50,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: Colors.blue.shade200,
-                              width: 1,
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: DropdownButton<WordSortOption>(
-                              value: _currentSort,
-                              underline: const SizedBox(),
-                              icon: const Icon(Icons.sort),
-                              onChanged: (WordSortOption? newValue) {
-                                if (newValue != null) {
-                                  setState(() => _currentSort = newValue);
-                                }
-                              },
-                              items: WordSortOption.values
-                                  .map<DropdownMenuItem<WordSortOption>>(
-                                      (WordSortOption value) {
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: DropdownButton<WordSortOption>(
+                          value: _currentSort,
+                          underline: const SizedBox(),
+                          icon: const Icon(Icons.sort),
+                          onChanged: (WordSortOption? newValue) {
+                            if (newValue != null) {
+                              setState(() => _currentSort = newValue);
+                            }
+                          },
+                          items: WordSortOption.values
+                              .map<DropdownMenuItem<WordSortOption>>(
+                                  (WordSortOption value) {
                                 return DropdownMenuItem<WordSortOption>(
                                   value: value,
                                   child: Text(value.displayName),
                                 );
                               }).toList(),
-                            ),
-                          ),
                         ),
-                        const SizedBox(width: 16),
-                        FilledButton.icon(
-                          onPressed: () => setState(() => _isAddingWord = true),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Add Word'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.blue,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                          ),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    FilledButton.icon(
+                      onPressed: () => setState(() => _isAddingWord = true),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add Word'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
               ),
-              if (_isAddingWord)
-                InlineAddWord(
-                  listId: widget.listId,
-                  onComplete: () => setState(() => _isAddingWord = false),
-                ),
               Expanded(
                 child: words.isEmpty && !_isAddingWord
                     ? Center(
@@ -217,8 +199,14 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.all(16),
-                        itemCount: words.length,
+                        itemCount: words.length + (_isAddingWord ? 1 : 0),
                         itemBuilder: (context, index) {
+                          if (_isAddingWord && index == words.length) {
+                            return InlineAddWord(
+                              listId: widget.listId,
+                              onComplete: () => setState(() => _isAddingWord = false),
+                            );
+                          }
                           final wordDoc = words[index];
                           final wordData = wordDoc.data() as Map<String, dynamic>;
                           return Dismissible(
