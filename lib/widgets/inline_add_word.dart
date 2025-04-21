@@ -21,7 +21,7 @@ class InlineAddWord extends StatefulWidget {
   State<InlineAddWord> createState() => _InlineAddWordState();
 }
 
-class _InlineAddWordState extends State<InlineAddWord> {
+class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveClientMixin {
   final _formKey = GlobalKey<FormState>();
   final _wordController = TextEditingController();
   final _translationController = TextEditingController();
@@ -30,6 +30,9 @@ class _InlineAddWordState extends State<InlineAddWord> {
   final _futureController = TextEditingController();
   bool _isVerb = false;
   bool _isLoading = false;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void dispose() {
@@ -107,6 +110,7 @@ class _InlineAddWordState extends State<InlineAddWord> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(

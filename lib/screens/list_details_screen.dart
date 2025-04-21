@@ -53,6 +53,14 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   WordSortOption _currentSort = WordSortOption.newestFirst;
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _addWordKey = GlobalKey();
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _wordsStream;
+  final _formKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _wordsStream = _getFilteredQuery().snapshots();
+  }
 
   Query<Map<String, dynamic>> _getFilteredQuery() {
     final baseQuery = FirebaseFirestore.instance
@@ -81,16 +89,22 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   void _scrollToBottom() {
     // Wait for the next frame to ensure the widget is laid out
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        final RenderBox? renderBox = _addWordKey.currentContext?.findRenderObject() as RenderBox?;
-        if (renderBox != null) {
-          final position = renderBox.localToGlobal(Offset.zero);
-          _scrollController.animateTo(
-            _scrollController.offset + position.dy - MediaQuery.of(context).size.height + renderBox.size.height + 120,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-          );
-        }
+      if (!_scrollController.hasClients) return;
+      
+      final RenderBox? renderBox = _addWordKey.currentContext?.findRenderObject() as RenderBox?;
+      if (renderBox == null) return;
+
+      final position = renderBox.localToGlobal(Offset.zero);
+      final scrollAmount = _scrollController.offset + position.dy - 
+          MediaQuery.of(context).size.height + renderBox.size.height + 120;
+      
+      // Only scroll if we need to
+      if (scrollAmount > _scrollController.offset) {
+        _scrollController.animateTo(
+          scrollAmount,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
       }
     });
   }
@@ -126,7 +140,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
         backgroundColor: Colors.blue,
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: _getFilteredQuery().snapshots(),
+        stream: _wordsStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(child: Text('Error: ${snapshot.error}'));
@@ -163,7 +177,10 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                           icon: const Icon(Icons.sort),
                           onChanged: (WordSortOption? newValue) {
                             if (newValue != null) {
-                              setState(() => _currentSort = newValue);
+                              setState(() {
+                                _currentSort = newValue;
+                                _wordsStream = _getFilteredQuery().snapshots();
+                              });
                             }
                           },
                           items: WordSortOption.values
@@ -240,7 +257,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 InlineAddWord(
-                                  key: ValueKey('add_word_form_$_addMultiple'),
+                                  key: _formKey,
                                   listId: widget.listId,
                                   onComplete: () => setState(() => _isAddingWord = false),
                                   addMultiple: _addMultiple,
@@ -255,19 +272,11 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.end,
                                     children: [
-                                      StatefulBuilder(
-                                        builder: (context, setCheckboxState) {
-                                          return Checkbox(
-                                            value: _addMultiple,
-                                            onChanged: (value) {
-                                              setCheckboxState(() {
-                                                setState(() {
-                                                  _addMultiple = value ?? false;
-                                                });
-                                              });
-                                            },
-                                          );
-                                        },
+                                      Checkbox(
+                                        value: _addMultiple,
+                                        onChanged: (value) => setState(() {
+                                          _addMultiple = value ?? false;
+                                        }),
                                       ),
                                       Text(
                                         'add multiple',
