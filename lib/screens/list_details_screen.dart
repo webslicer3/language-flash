@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/word_card.dart';
 import '../widgets/inline_add_word.dart';
+import '../widgets/csv_upload_modal.dart';
 import 'flashcard_details_screen.dart';
 
 enum WordSortOption {
@@ -131,7 +132,19 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
         actions: [
           IconButton(
             onPressed: () {
-              // TODO: Implement CSV upload
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                builder: (context) => CSVUploadModal(
+                  listId: widget.listId,
+                  onComplete: () {
+                    Navigator.pop(context);
+                    setState(() {
+                      _wordsStream = _getFilteredQuery().snapshots();
+                    });
+                  },
+                ),
+              );
             },
             icon: const Icon(Icons.upload_file, color: Colors.white),
             tooltip: 'Import CSV',
