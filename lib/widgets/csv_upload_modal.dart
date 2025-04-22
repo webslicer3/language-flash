@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'dart:io';
+import 'package:file_saver/file_saver.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class CSVUploadModal extends StatefulWidget {
   final String listId;
@@ -18,15 +23,197 @@ class CSVUploadModal extends StatefulWidget {
 
 class _CSVUploadModalState extends State<CSVUploadModal> {
   bool _isLoading = false;
+  bool _isDownloading = false;
   String? _error;
   List<Map<String, dynamic>>? _previewData;
   
   Future<void> _handleFileUpload() async {
-    // TODO: Implement file picker and parsing
+    debugPrint('File upload button pressed');
+    setState(() {
+      _isLoading = true;
+      _error = null;
+      _previewData = null;
+    });
+
+    try {
+      // Pick file
+      debugPrint('Opening file picker');
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv'],
+        allowMultiple: false,
+      );
+
+      if (result == null) {
+        debugPrint('No file selected');
+        return;
+      }
+
+      debugPrint('File selected: ${result.files.first.name}');
+      final file = result.files.first;
+      
+      if (file.bytes == null) {
+        throw 'Could not read file contents';
+      }
+
+      // Parse CSV
+      debugPrint('Parsing CSV content');
+      final content = utf8.decode(file.bytes!);
+      final lines = content.split('\n');
+      
+      if (lines.isEmpty) {
+        throw 'File is empty';
+      }
+
+      // Parse header
+      final headers = lines.first.trim().split(',');
+      debugPrint('CSV headers: $headers');
+
+      // Validate required columns
+      if (!headers.contains('word') || !headers.contains('translation')) {
+        throw 'CSV must contain "word" and "translation" columns';
+      }
+
+      // Parse data
+      final data = <Map<String, dynamic>>[];
+      for (var i = 1; i < lines.length; i++) {
+        final line = lines[i].trim();
+        if (line.isEmpty) continue;
+
+        final values = line.split(',');
+        if (values.length != headers.length) {
+          throw 'Line ${i + 1} has incorrect number of columns';
+        }
+
+        final row = <String, dynamic>{};
+        for (var j = 0; j < headers.length; j++) {
+          var value = values[j].trim();
+          
+          // Handle special cases
+          if (headers[j] == 'is_verb') {
+            value = value.toLowerCase();
+            row[headers[j]] = value == 'true' || value == '1' || value == 'yes';
+          } else {
+            row[headers[j]] = value;
+          }
+        }
+
+        data.add(row);
+      }
+
+      if (data.isEmpty) {
+        throw 'No valid data rows found';
+      }
+
+      debugPrint('Parsed ${data.length} rows successfully');
+
+      // Show preview
+      setState(() {
+        _previewData = data;
+        _error = null;
+      });
+
+      // Upload to Firebase
+      debugPrint('Uploading to Firebase');
+      final batch = FirebaseFirestore.instance.batch();
+      final wordsRef = FirebaseFirestore.instance
+          .collection('users')
+          .doc(FirebaseAuth.instance.currentUser?.uid)
+          .collection('vocabLists')
+          .doc(widget.listId)
+          .collection('words');
+
+      for (final word in data) {
+        final doc = wordsRef.doc();
+        batch.set(doc, {
+          ...word,
+          'createdAt': FieldValue.serverTimestamp(),
+          'ease': 0.5, // Default ease factor
+        });
+      }
+
+      await batch.commit();
+      debugPrint('Upload complete');
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Successfully added ${data.length} words'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        widget.onComplete();
+      }
+    } catch (e) {
+      debugPrint('Error in upload process: $e');
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   Future<void> _downloadTemplate() async {
-    // TODO: Implement template download
+    debugPrint('Download template button pressed');
+    setState(() {
+      _isDownloading = true;
+      _error = null;
+    });
+
+    try {
+      debugPrint('Attempting to load template from assets');
+      try {
+        final templateContent = await rootBundle.load('assets/templates/vocab_template.csv');
+        debugPrint('Template loaded successfully, size: ${templateContent.lengthInBytes} bytes');
+        final bytes = templateContent.buffer.asUint8List();
+
+        debugPrint('Attempting to save file using FileSaver');
+        final result = await FileSaver.instance.saveAs(
+          name: 'vocab_template',
+          bytes: bytes,
+          ext: 'csv',
+          mimeType: MimeType.csv,
+        );
+        debugPrint('FileSaver result: $result');
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Template downloaded successfully'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } on FlutterError catch (e) {
+        debugPrint('Flutter error loading template: $e');
+        throw 'Could not load template file: ${e.message}';
+      } on PlatformException catch (e) {
+        debugPrint('Platform error: ${e.message}');
+        throw 'Platform error: ${e.message}';
+      }
+    } catch (e) {
+      debugPrint('Error in download process: $e');
+      if (mounted) {
+        setState(() {
+          _error = 'Error downloading template: $e';
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDownloading = false);
+      }
+    }
   }
 
   @override
@@ -67,9 +254,17 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
               ),
               const SizedBox(height: 16),
               OutlinedButton.icon(
-                onPressed: _downloadTemplate,
-                icon: const Icon(Icons.download),
-                label: const Text('Download Template'),
+                onPressed: _isDownloading ? null : _downloadTemplate,
+                icon: _isDownloading 
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Icon(Icons.download),
+                label: Text(_isDownloading ? 'Downloading...' : 'Download Template'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.blue,
                   side: BorderSide(color: Colors.blue.shade200),
@@ -90,11 +285,24 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                       color: Colors.red.shade200,
                     ),
                   ),
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Colors.red.shade700,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Error:',
+                        style: TextStyle(
+                          color: Colors.red.shade700,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _error!,
+                        style: TextStyle(
+                          color: Colors.red.shade700,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               if (_previewData != null) ...[
