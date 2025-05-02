@@ -16,7 +16,7 @@ class FlashcardDetailsScreen extends StatefulWidget {
   State<FlashcardDetailsScreen> createState() => _FlashcardDetailsScreenState();
 }
 
-class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> {
+class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with SingleTickerProviderStateMixin {
   bool _isShowingFront = true;
   List<QueryDocumentSnapshot> _words = [];
   int _currentIndex = 0;
@@ -24,10 +24,36 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> {
   int _reviewedCount = 0;
   bool _isLoading = true;
 
+  // For the 'Tap to flip' hint
+  bool _showFlipHint = true;
+  late AnimationController _hintFadeController;
+  late Animation<double> _hintFadeAnimation;
+
   @override
   void initState() {
     super.initState();
     _loadWords();
+    _hintFadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+    _hintFadeAnimation = CurvedAnimation(
+      parent: _hintFadeController,
+      curve: Curves.easeOut,
+    );
+    // Hide the hint after 5 seconds if not tapped
+    Future.delayed(const Duration(seconds: 5), () {
+      if (mounted && _showFlipHint) {
+        _hintFadeController.forward();
+        setState(() => _showFlipHint = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _hintFadeController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadWords() async {
@@ -76,6 +102,14 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> {
         Navigator.pop(context);
       }
     });
+  }
+
+  void _handleCardTap() {
+    setState(() => _isShowingFront = !_isShowingFront);
+    if (_showFlipHint) {
+      _hintFadeController.forward();
+      setState(() => _showFlipHint = false);
+    }
   }
 
   @override
@@ -139,120 +173,135 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
-                        child: GestureDetector(
-                          onTap: () => setState(() => _isShowingFront = !_isShowingFront),
-                          child: Center(
-                            child: AspectRatio(
-                              aspectRatio: 3 / 2,
-                              child: Card(
-                                elevation: 4,
-                                clipBehavior: Clip.antiAlias,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 300),
-                                  transitionBuilder: (Widget child, Animation<double> animation) {
-                                    return AnimatedBuilder(
-                                      animation: animation,
-                                      builder: (context, child) {
-                                        final angle = animation.value * 3.14159;
-                                        return Transform(
-                                          transform: Matrix4.identity()
-                                            ..setEntry(3, 2, 0.001)
-                                            ..rotateY(angle),
-                                          alignment: Alignment.center,
-                                          child: angle >= 1.57079 ? Transform(
-                                            transform: Matrix4.identity()..rotateY(3.14159),
-                                            alignment: Alignment.center,
-                                            child: child,
-                                          ) : child,
-                                        );
-                                      },
-                                      child: child,
-                                    );
-                                  },
-                                  child: Container(
-                                    key: ValueKey<bool>(_isShowingFront),
-                                    width: double.infinity,
-                                    height: double.infinity,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      border: Border.all(
-                                        color: Colors.grey.shade300,
-                                        width: 1,
-                                      ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            GestureDetector(
+                              onTap: _handleCardTap,
+                              child: Center(
+                                child: AspectRatio(
+                                  aspectRatio: 3 / 2,
+                                  child: Card(
+                                    elevation: 4,
+                                    clipBehavior: Clip.antiAlias,
+                                    shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(16),
                                     ),
-                                    padding: const EdgeInsets.all(24),
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        if (_isShowingFront) ...[
-                                          if (currentWord?['isVerb'] ?? false) ...[
-                                            Row(
-                                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                              children: [
-                                                _buildTenseColumn('Past', currentWord?['past']),
-                                                _buildTenseColumn('Present', currentWord?['present']),
-                                                _buildTenseColumn('Future', currentWord?['future']),
-                                              ],
-                                            ),
-                                          ] else ...[
-                                            Text(
-                                              currentWord?['word'] ?? '',
-                                              style: const TextStyle(
-                                                fontSize: 32,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                              textAlign: TextAlign.center,
-                                            ),
-                                          ],
-                                          const SizedBox(height: 8),
-                                          if (currentWord?['isVerb'] ?? false)
-                                            Text(
-                                              '(verb)',
-                                              style: TextStyle(
-                                                fontSize: 16,
-                                                color: Colors.blue.shade700,
-                                              ),
-                                            ),
-                                        ] else ...[
-                                          Text(
-                                            currentWord?['translation'] ?? '',
-                                            style: const TextStyle(
-                                              fontSize: 32,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                            textAlign: TextAlign.center,
+                                    child: AnimatedSwitcher(
+                                      duration: const Duration(milliseconds: 300),
+                                      transitionBuilder: (Widget child, Animation<double> animation) {
+                                        return AnimatedBuilder(
+                                          animation: animation,
+                                          builder: (context, child) {
+                                            final angle = animation.value * 3.14159;
+                                            return Transform(
+                                              transform: Matrix4.identity()
+                                                ..setEntry(3, 2, 0.001)
+                                                ..rotateY(angle),
+                                              alignment: Alignment.center,
+                                              child: angle >= 1.57079 ? Transform(
+                                                transform: Matrix4.identity()..rotateY(3.14159),
+                                                alignment: Alignment.center,
+                                                child: child,
+                                              ) : child,
+                                            );
+                                          },
+                                          child: child,
+                                        );
+                                      },
+                                      child: Container(
+                                        key: ValueKey<bool>(_isShowingFront),
+                                        width: double.infinity,
+                                        height: double.infinity,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          border: Border.all(
+                                            color: Colors.grey.shade300,
+                                            width: 1,
                                           ),
-                                          if (currentWord?['isVerb'] ?? false) ...[
-                                            const SizedBox(height: 16),
-                                            Text(
-                                              currentWord?['word'] ?? '',
-                                              style: const TextStyle(
-                                                fontSize: 24,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                              textAlign: TextAlign.center,
-                                            ),
-                                          ],
-                                        ],
-                                        const SizedBox(height: 24),
-                                        Text(
-                                          'Tap to flip',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: Colors.grey.shade600,
-                                          ),
+                                          borderRadius: BorderRadius.circular(16),
                                         ),
-                                      ],
+                                        padding: const EdgeInsets.all(24),
+                                        child: Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            if (_isShowingFront) ...[
+                                              if (currentWord?['isVerb'] ?? false) ...[
+                                                Row(
+                                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                                  children: [
+                                                    _buildTenseColumn('Past', currentWord?['past']),
+                                                    _buildTenseColumn('Present', currentWord?['present']),
+                                                    _buildTenseColumn('Future', currentWord?['future']),
+                                                  ],
+                                                ),
+                                              ] else ...[
+                                                Text(
+                                                  currentWord?['word'] ?? '',
+                                                  style: const TextStyle(
+                                                    fontSize: 32,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                  textAlign: TextAlign.center,
+                                                ),
+                                              ],
+                                              const SizedBox(height: 8),
+                                              if (currentWord?['isVerb'] ?? false)
+                                                Text(
+                                                  '(verb)',
+                                                  style: TextStyle(
+                                                    fontSize: 16,
+                                                    color: Colors.blue.shade700,
+                                                  ),
+                                                ),
+                                            ] else ...[
+                                              Text(
+                                                currentWord?['translation'] ?? '',
+                                                style: const TextStyle(
+                                                  fontSize: 32,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                                textAlign: TextAlign.center,
+                                              ),
+                                              if (currentWord?['isVerb'] ?? false) ...[
+                                                const SizedBox(height: 16),
+                                                Text(
+                                                  currentWord?['word'] ?? '',
+                                                  style: const TextStyle(
+                                                    fontSize: 24,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                  textAlign: TextAlign.center,
+                                                ),
+                                              ],
+                                            ],
+                                            const SizedBox(height: 24),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
+                            const SizedBox(height: 16),
+                            SizedBox(
+                              height: 22,
+                              child: AnimatedOpacity(
+                                opacity: _showFlipHint ? 1.0 : 0.0,
+                                duration: const Duration(milliseconds: 500),
+                                child: Center(
+                                  child: Text(
+                                    'Tap to flip',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: Colors.grey.shade600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

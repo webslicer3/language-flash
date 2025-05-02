@@ -90,7 +90,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
       if (widget.addMultiple) {
         _resetForm();
       } else {
-        widget.onComplete();
+      widget.onComplete();
       }
     } catch (e) {
       if (mounted) {
