@@ -225,35 +225,35 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                         child: Column(
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
-                                            if (_isShowingFront) ...[
-                                              if (currentWord?['isVerb'] ?? false) ...[
-                                                Row(
-                                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                                  children: [
-                                                    _buildTenseColumn('Past', currentWord?['past']),
-                                                    _buildTenseColumn('Present', currentWord?['present']),
-                                                    _buildTenseColumn('Future', currentWord?['future']),
-                                                  ],
+                                            if (currentWord?['isVerb'] ?? false)
+                                              _isShowingFront
+                                                  // VERB: Front = translation only
+                                                  ? Text(
+                                                      currentWord?['translation'] ?? '',
+                                                      style: const TextStyle(
+                                                        fontSize: 32,
+                                                        fontWeight: FontWeight.w500,
+                                                      ),
+                                                      textAlign: TextAlign.center,
+                                                    )
+                                                  // VERB: Back = verb forms only
+                                                  : Row(
+                                                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                                      children: [
+                                                        _buildTenseColumn('Past', currentWord?['past']),
+                                                        _buildTenseColumn('Present', currentWord?['present']),
+                                                        _buildTenseColumn('Future', currentWord?['future']),
+                                                      ],
+                                                    )
+                                            else if (_isShowingFront) ...[
+                                              Text(
+                                                currentWord?['word'] ?? '',
+                                                style: const TextStyle(
+                                                  fontSize: 32,
+                                                  fontWeight: FontWeight.bold,
                                                 ),
-                                              ] else ...[
-                                                Text(
-                                                  currentWord?['word'] ?? '',
-                                                  style: const TextStyle(
-                                                    fontSize: 32,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                  textAlign: TextAlign.center,
-                                                ),
-                                              ],
-                                              const SizedBox(height: 8),
-                                              if (currentWord?['isVerb'] ?? false)
-                                                Text(
-                                                  '(verb)',
-                                                  style: TextStyle(
-                                                    fontSize: 16,
-                                                    color: Colors.blue.shade700,
-                                                  ),
-                                                ),
+                                                textAlign: TextAlign.center,
+                                              ),
                                             ] else ...[
                                               Text(
                                                 currentWord?['translation'] ?? '',
@@ -263,17 +263,6 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                 ),
                                                 textAlign: TextAlign.center,
                                               ),
-                                              if (currentWord?['isVerb'] ?? false) ...[
-                                                const SizedBox(height: 16),
-                                                Text(
-                                                  currentWord?['word'] ?? '',
-                                                  style: const TextStyle(
-                                                    fontSize: 24,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                  textAlign: TextAlign.center,
-                                                ),
-                                              ],
                                             ],
                                             const SizedBox(height: 24),
                                           ],
