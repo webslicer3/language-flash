@@ -180,7 +180,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                               onTap: _handleCardTap,
                               child: Center(
                                 child: AspectRatio(
-                                  aspectRatio: 3 / 2,
+                                  aspectRatio: 3 / 2.2,
                                   child: Card(
                                     elevation: 4,
                                     clipBehavior: Clip.antiAlias,
@@ -236,12 +236,15 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                       ),
                                                       textAlign: TextAlign.center,
                                                     )
-                                                  // VERB: Back = verb forms only
-                                                  : Row(
-                                                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                                  // VERB: Back = verb forms only (stacked vertically)
+                                                  : Column(
+                                                      mainAxisAlignment: MainAxisAlignment.center,
+                                                      crossAxisAlignment: CrossAxisAlignment.center,
                                                       children: [
                                                         _buildTenseColumn('Past', currentWord?['past']),
+                                                        const SizedBox(height: 12),
                                                         _buildTenseColumn('Present', currentWord?['present']),
+                                                        const SizedBox(height: 12),
                                                         _buildTenseColumn('Future', currentWord?['future']),
                                                       ],
                                                     )
