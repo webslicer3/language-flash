@@ -88,15 +88,14 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
 
         final values = line.split(',');
         if (values.length != headers.length) {
-          throw 'Line ${i + 1} has incorrect number of columns';
+          throw 'Line [33m${i + 1}[0m has incorrect number of columns';
         }
 
         final row = <String, dynamic>{};
         for (var j = 0; j < headers.length; j++) {
           var value = values[j].trim();
-          
           // Handle special cases
-          if (headers[j] == 'is_verb') {
+          if (headers[j] == 'isVerb') {
             value = value.toLowerCase().trim();
             row[headers[j]] = value == 'true' || value == '1' || value == 'yes';
           } else {
@@ -111,7 +110,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
         throw 'No valid data rows found';
       }
 
-      debugPrint('Parsed ${data.length} rows successfully');
+      debugPrint('Parsed [32m${data.length}[0m rows successfully');
 
       // Show preview
       setState(() {
@@ -222,7 +221,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Successfully added [32m${_previewData!.length}[0m words'),
+            content: Text('Successfully added ${_previewData!.length} words'),
             backgroundColor: Colors.green,
           ),
         );
@@ -272,7 +271,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
               const SizedBox(height: 16),
               const Text(
                 'Required columns: word, translation\n'
-                'Optional columns: is_verb, past, present, future',
+                'Optional columns: isVerb, past, present, future',
                 style: TextStyle(
                   color: Colors.grey,
                   fontSize: 14,
@@ -359,7 +358,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                       return ListTile(
                         title: Text(item['word']),
                         subtitle: Text(item['translation']),
-                        trailing: item['is_verb'] == true
+                        trailing: item['isVerb'] == true
                             ? Text(
                                 '(verb)',
                                 style: TextStyle(

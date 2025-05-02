@@ -1,2 +1,2 @@
-word,translation,is_verb,past,present,future
+word,translation,isVerb,past,present,future
 (word),(translation),(True/False),(past form),(present form),(future form)
