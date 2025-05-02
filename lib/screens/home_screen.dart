@@ -61,9 +61,85 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  ...lists.map((doc) => VocabListCard(
-                        listData: doc.data() as Map<String, dynamic>,
-                        listId: doc.id,
+                  ...lists.map((doc) => Dismissible(
+                        key: Key(doc.id),
+                        direction: DismissDirection.endToStart,
+                        confirmDismiss: (direction) async {
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('Delete List'),
+                              content: Text('Are you sure you want to delete "${doc['title']}"? This action cannot be undone.'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context, true),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Colors.red,
+                                  ),
+                                  child: const Text('Delete'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirmed == true) {
+                            try {
+                              final user = FirebaseAuth.instance.currentUser;
+                              if (user == null) return false;
+                              final batch = FirebaseFirestore.instance.batch();
+                              // Delete all words in the list
+                              final wordsSnapshot = await FirebaseFirestore.instance
+                                  .collection('users')
+                                  .doc(user.uid)
+                                  .collection('vocabLists')
+                                  .doc(doc.id)
+                                  .collection('words')
+                                  .get();
+                              for (var wordDoc in wordsSnapshot.docs) {
+                                batch.delete(wordDoc.reference);
+                              }
+                              // Delete the list itself
+                              batch.delete(
+                                FirebaseFirestore.instance
+                                    .collection('users')
+                                    .doc(user.uid)
+                                    .collection('vocabLists')
+                                    .doc(doc.id),
+                              );
+                              await batch.commit();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('List deleted successfully')),
+                                );
+                              }
+                              return true;
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Error deleting list: $e')),
+                                );
+                              }
+                              return false;
+                            }
+                          }
+                          return false;
+                        },
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          color: Colors.red,
+                          child: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.white,
+                          ),
+                        ),
+                        child: VocabListCard(
+                          listData: doc.data() as Map<String, dynamic>,
+                          listId: doc.id,
+                        ),
                       )),
                 ],
               );

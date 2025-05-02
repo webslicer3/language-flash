@@ -57,10 +57,18 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   late Stream<QuerySnapshot<Map<String, dynamic>>> _wordsStream;
   final _formKey = GlobalKey();
 
+  // For editing the list title
+  bool _isEditingTitle = false;
+  late String _listTitle;
+  final TextEditingController _titleController = TextEditingController();
+  bool _isUpdatingTitle = false;
+
   @override
   void initState() {
     super.initState();
     _wordsStream = _getFilteredQuery().snapshots();
+    _listTitle = widget.listTitle;
+    _titleController.text = _listTitle;
   }
 
   Query<Map<String, dynamic>> _getFilteredQuery() {
@@ -113,7 +121,40 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   @override
   void dispose() {
     _scrollController.dispose();
+    _titleController.dispose();
     super.dispose();
+  }
+
+  Future<void> _updateListTitle() async {
+    final newTitle = _titleController.text.trim();
+    if (newTitle.isEmpty || newTitle == _listTitle) {
+      setState(() => _isEditingTitle = false);
+      return;
+    }
+    setState(() => _isUpdatingTitle = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw Exception('Not signed in');
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('vocabLists')
+          .doc(widget.listId)
+          .update({'title': newTitle});
+      setState(() {
+        _listTitle = newTitle;
+        _isEditingTitle = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('List name updated')),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error updating name: $e')),
+      );
+    } finally {
+      setState(() => _isUpdatingTitle = false);
+    }
   }
 
   @override
@@ -125,11 +166,58 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         centerTitle: true,
-        title: Text(
-          widget.listTitle,
-          style: const TextStyle(color: Colors.white, fontSize: 24),
-        ),
+        title: _isEditingTitle
+            ? SizedBox(
+                height: 40,
+                child: TextField(
+                  controller: _titleController,
+                  autofocus: true,
+                  enabled: !_isUpdatingTitle,
+                  onSubmitted: (_) => _updateListTitle(),
+                  onEditingComplete: _updateListTitle,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 24),
+                  decoration: const InputDecoration(
+                    contentPadding: EdgeInsets.symmetric(vertical: 0, horizontal: 8),
+                    border: InputBorder.none,
+                    filled: false,
+                  ),
+                ),
+              )
+            : Text(
+                _listTitle,
+                style: const TextStyle(color: Colors.white, fontSize: 24),
+                overflow: TextOverflow.ellipsis,
+              ),
         actions: [
+          if (_isEditingTitle)
+            _isUpdatingTitle
+                ? const Padding(
+                    padding: EdgeInsets.all(12.0),
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    ),
+                  )
+                : IconButton(
+                    icon: const Icon(Icons.check, color: Colors.white),
+                    onPressed: _updateListTitle,
+                  )
+          else
+            IconButton(
+              icon: const Icon(Icons.edit, color: Colors.white),
+              tooltip: 'Edit List Name',
+              onPressed: () {
+                setState(() {
+                  _isEditingTitle = true;
+                  _titleController.text = _listTitle;
+                });
+              },
+            ),
           IconButton(
             onPressed: () {
               showModalBottomSheet(
