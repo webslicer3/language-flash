@@ -49,16 +49,20 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
         return;
       }
 
-      debugPrint('File selected: ${result.files.first.name}');
+      debugPrint('File selected: [32m${result.files.first.name}[0m');
       final file = result.files.first;
       
-      if (file.bytes == null) {
+      Uint8List? bytes = file.bytes;
+      if (bytes == null && file.path != null) {
+        bytes = await File(file.path!).readAsBytes();
+      }
+      if (bytes == null) {
         throw 'Could not read file contents';
       }
 
       // Parse CSV
       debugPrint('Parsing CSV content');
-      final content = utf8.decode(file.bytes!);
+      final content = utf8.decode(bytes);
       final lines = content.split('\n');
       
       if (lines.isEmpty) {

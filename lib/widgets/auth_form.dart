@@ -79,9 +79,8 @@ class _AuthFormState extends State<AuthForm> {
   String _getErrorMessage(String code) {
     switch (code) {
       case 'user-not-found':
-        return 'No user found with this email.';
       case 'wrong-password':
-        return 'Wrong password provided.';
+        return 'Username or password is incorrect.';
       case 'email-already-in-use':
         return 'An account already exists with this email.';
       case 'invalid-email':
