@@ -26,6 +26,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
   bool _isDownloading = false;
   String? _error;
   List<Map<String, dynamic>>? _previewData;
+  bool _readyToImport = false;
   
   Future<void> _handleFileUpload() async {
     debugPrint('File upload button pressed');
@@ -33,6 +34,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
       _isLoading = true;
       _error = null;
       _previewData = null;
+      _readyToImport = false;
     });
 
     try {
@@ -95,7 +97,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
           
           // Handle special cases
           if (headers[j] == 'is_verb') {
-            value = value.toLowerCase();
+            value = value.toLowerCase().trim();
             row[headers[j]] = value == 'true' || value == '1' || value == 'yes';
           } else {
             row[headers[j]] = value;
@@ -115,39 +117,11 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
       setState(() {
         _previewData = data;
         _error = null;
+        _isLoading = false;
+        _readyToImport = true;
       });
-
-      // Upload to Firebase
-      debugPrint('Uploading to Firebase');
-      final batch = FirebaseFirestore.instance.batch();
-      final wordsRef = FirebaseFirestore.instance
-          .collection('users')
-          .doc(FirebaseAuth.instance.currentUser?.uid)
-          .collection('vocabLists')
-          .doc(widget.listId)
-          .collection('words');
-
-      for (final word in data) {
-        final doc = wordsRef.doc();
-        batch.set(doc, {
-          ...word,
-          'createdAt': FieldValue.serverTimestamp(),
-          'ease': 0.5, // Default ease factor
-        });
-      }
-
-      await batch.commit();
-      debugPrint('Upload complete');
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Successfully added ${data.length} words'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        widget.onComplete();
-      }
+      // Do not upload yet, wait for user to press Import
+      return;
     } catch (e) {
       debugPrint('Error in upload process: $e');
       if (mounted) {
@@ -220,6 +194,54 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
     }
   }
 
+  Future<void> _importToFirebase() async {
+    if (_previewData == null) return;
+    setState(() => _isLoading = true);
+    try {
+      debugPrint('Uploading to Firebase');
+      final batch = FirebaseFirestore.instance.batch();
+      final wordsRef = FirebaseFirestore.instance
+          .collection('users')
+          .doc(FirebaseAuth.instance.currentUser?.uid)
+          .collection('vocabLists')
+          .doc(widget.listId)
+          .collection('words');
+
+      for (final word in _previewData!) {
+        final doc = wordsRef.doc();
+        batch.set(doc, {
+          ...word,
+          'createdAt': FieldValue.serverTimestamp(),
+          'ease': 0.5, // Default ease factor
+        });
+      }
+
+      await batch.commit();
+      debugPrint('Upload complete');
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Successfully added [32m${_previewData!.length}[0m words'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        widget.onComplete();
+      }
+    } catch (e) {
+      debugPrint('Error in import process: $e');
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -257,28 +279,30 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                 ),
               ),
               const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: _isDownloading ? null : _downloadTemplate,
-                icon: _isDownloading 
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : const Icon(Icons.download),
-                label: Text(_isDownloading ? 'Downloading...' : 'Download Template'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.blue,
-                  side: BorderSide(color: Colors.blue.shade200),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+              if (_previewData == null) ...[
+                OutlinedButton.icon(
+                  onPressed: _isDownloading ? null : _downloadTemplate,
+                  icon: _isDownloading 
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Icon(Icons.download),
+                  label: Text(_isDownloading ? 'Downloading...' : 'Download Template'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.blue,
+                    side: BorderSide(color: Colors.blue.shade200),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
+              ],
               if (_error != null)
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -329,7 +353,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                   ),
                   child: ListView.builder(
                     shrinkWrap: true,
-                    itemCount: _previewData!.length.clamp(0, 5),
+                    itemCount: _previewData!.length,
                     itemBuilder: (context, index) {
                       final item = _previewData![index];
                       return ListTile(
@@ -347,36 +371,67 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                     },
                   ),
                 ),
-              ],
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancel'),
-                  ),
-                  ElevatedButton.icon(
-                    onPressed: _isLoading ? null : _handleFileUpload,
-                    icon: _isLoading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : const Icon(Icons.upload_file),
-                    label: const Text('Choose File'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
-                      foregroundColor: Colors.white,
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
                     ),
-                  ),
-                ],
-              ),
+                    ElevatedButton.icon(
+                      onPressed: _isLoading ? null : _importToFirebase,
+                      icon: _isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
+                            )
+                          : const Icon(Icons.cloud_upload),
+                      label: const Text('Import'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (_previewData == null) ...[
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: _isLoading ? null : _handleFileUpload,
+                      icon: _isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
+                            )
+                          : const Icon(Icons.upload_file),
+                      label: const Text('Choose File'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

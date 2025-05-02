@@ -139,6 +139,10 @@ class _CreateListModalState extends State<CreateListModal> {
                 ElevatedButton(
                   onPressed: _createList,
                   child: const Text('Save'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue,
+                    foregroundColor: Colors.white,
+                  ),
                 ),
               ],
             ),
