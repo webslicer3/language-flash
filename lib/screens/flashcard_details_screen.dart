@@ -29,6 +29,12 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
   late AnimationController _hintFadeController;
   late Animation<double> _hintFadeAnimation;
 
+  // Add state variables for dropdowns at the top of the class
+  String _orderMode = 'Algorithm';
+  String _displayMode = 'Word First';
+  final List<String> _orderOptions = ['Algorithm', 'Random', 'Hardest First'];
+  final List<String> _displayOptions = ['Translation First', 'Word First', 'Random'];
+
   @override
   void initState() {
     super.initState();
@@ -148,11 +154,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                     // Main content
                     Column(
                       children: [
-                        LinearProgressIndicator(
-                          value: _words.isEmpty ? 0 : _currentIndex / _words.length,
-                          backgroundColor: Colors.blue.shade100,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.blue.shade700),
-                        ),
+                        // Stats bar
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           decoration: BoxDecoration(
@@ -170,6 +172,84 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                               _buildStatItem('Remaining', '${_words.length - _currentIndex}'),
                               _buildStatItem('Reviewed', '$_reviewedCount'),
                               _buildStatItem('Correct', '$_correctCount'),
+                            ],
+                          ),
+                        ),
+                        // Filters: each filter is a Column (label above dropdown, centered), both in a Row spaced evenly
+                        Container(
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 0),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  const Text('Order:'),
+                                  SizedBox(
+                                    width: 120,
+                                    child: DropdownButton<String>(
+                                      value: _orderMode,
+                                      isExpanded: true,
+                                      items: _orderOptions.map((String value) {
+                                        return DropdownMenuItem<String>(
+                                          value: value,
+                                          child: Text(value),
+                                        );
+                                      }).toList(),
+                                      onChanged: (String? newValue) {
+                                        if (newValue != null) {
+                                          setState(() {
+                                            _orderMode = newValue;
+                                            _currentIndex = 0;
+                                            if (_orderMode == 'Random') {
+                                              _words.shuffle();
+                                            } else if (_orderMode == 'Hardest First') {
+                                              _words.sort((a, b) {
+                                                final aData = a.data() as Map<String, dynamic>;
+                                                final bData = b.data() as Map<String, dynamic>;
+                                                final aHard = aData['hardness'] ?? 0;
+                                                final bHard = bData['hardness'] ?? 0;
+                                                if (aHard != bHard) {
+                                                  return bHard.compareTo(aHard);
+                                                }
+                                                return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+                                              });
+                                            }
+                                          });
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  const Text('Display:'),
+                                  SizedBox(
+                                    width: 170,
+                                    child: DropdownButton<String>(
+                                      value: _displayMode,
+                                      isExpanded: true,
+                                      items: _displayOptions.map((String value) {
+                                        return DropdownMenuItem<String>(
+                                          value: value,
+                                          child: Text(value),
+                                        );
+                                      }).toList(),
+                                      onChanged: (String? newValue) {
+                                        if (newValue != null) {
+                                          setState(() {
+                                            _displayMode = newValue;
+                                          });
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
                         ),
@@ -229,29 +309,29 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                               mainAxisAlignment: MainAxisAlignment.center,
                                               children: [
                                                 if (currentWord?['isVerb'] ?? false)
-                                                  _isShowingFront
-                                                      // VERB: Front = translation only
-                                                      ? Text(
-                                                          currentWord?['translation'] ?? '',
-                                                          style: const TextStyle(
-                                                            fontSize: 32,
-                                                            fontWeight: FontWeight.w500,
-                                                          ),
-                                                          textAlign: TextAlign.center,
-                                                        )
-                                                      // VERB: Back = verb forms only (stacked vertically)
-                                                      : Column(
-                                                          mainAxisAlignment: MainAxisAlignment.center,
-                                                          crossAxisAlignment: CrossAxisAlignment.center,
-                                                          children: [
-                                                            _buildTenseColumn('Past', currentWord?['past']),
-                                                            const SizedBox(height: 12),
-                                                            _buildTenseColumn('Present', currentWord?['present']),
-                                                            const SizedBox(height: 12),
-                                                            _buildTenseColumn('Future', currentWord?['future']),
-                                                          ],
-                                                        )
-                                                else if (_isShowingFront) ...[
+                                                  ((_isShowingFront && _displayMode == 'Word First') || (!_isShowingFront && _displayMode == 'Translation First'))
+                                                    // Front: translation only
+                                                    ? Text(
+                                                        currentWord?['translation'] ?? '',
+                                                        style: const TextStyle(
+                                                          fontSize: 32,
+                                                          fontWeight: FontWeight.w500,
+                                                        ),
+                                                        textAlign: TextAlign.center,
+                                                      )
+                                                    // Back: verb forms only
+                                                    : Column(
+                                                        mainAxisAlignment: MainAxisAlignment.center,
+                                                        crossAxisAlignment: CrossAxisAlignment.center,
+                                                        children: [
+                                                          _buildTenseColumn('Past', currentWord?['past']),
+                                                          const SizedBox(height: 12),
+                                                          _buildTenseColumn('Present', currentWord?['present']),
+                                                          const SizedBox(height: 12),
+                                                          _buildTenseColumn('Future', currentWord?['future']),
+                                                        ],
+                                                      )
+                                                else if ((_isShowingFront && _displayMode == 'Word First') || (!_isShowingFront && _displayMode == 'Translation First'))
                                                   Text(
                                                     currentWord?['word'] ?? '',
                                                     style: const TextStyle(
@@ -259,8 +339,8 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                       fontWeight: FontWeight.bold,
                                                     ),
                                                     textAlign: TextAlign.center,
-                                                  ),
-                                                ] else ...[
+                                                  )
+                                                else
                                                   Text(
                                                     currentWord?['translation'] ?? '',
                                                     style: const TextStyle(
@@ -269,7 +349,6 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                     ),
                                                     textAlign: TextAlign.center,
                                                   ),
-                                                ],
                                                 const SizedBox(height: 24),
                                               ],
                                             ),
