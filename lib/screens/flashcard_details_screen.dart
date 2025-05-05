@@ -302,36 +302,36 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                         ),
                       ],
                     ),
-                    // Floating difficulty buttons (large gap, visible whitespace)
+                    // Floating difficulty buttons (bigger, closer, not touching)
                     // Easy (anchor)
                     Positioned(
-                      bottom: 32,
-                      right: 24,
+                      bottom: 24,
+                      right: 20,
                       child: _buildCircleDifficultyButton(
                         label: 'Easy',
                         color: Colors.green,
-                        size: 88,
+                        size: 100,
                         isBold: true,
                       ),
                     ),
-                    // Hard (center aligned horizontally with Easy, large gap)
+                    // Hard (bottom edge aligned with Easy, right edge spaced)
                     Positioned(
-                      bottom: 44,
-                      right: 116,
+                      bottom: 24,
+                      right: 130,
                       child: _buildCircleDifficultyButton(
                         label: 'Hard',
                         color: Colors.red,
-                        size: 64,
+                        size: 90,
                       ),
                     ),
-                    // Good (center aligned vertically with Easy, large gap)
+                    // Good (right edge aligned with Easy, bottom edge spaced)
                     Positioned(
-                      bottom: 124,
-                      right: 32,
+                      bottom: 134,
+                      right: 20,
                       child: _buildCircleDifficultyButton(
                         label: 'Good',
                         color: Colors.blue,
-                        size: 72,
+                        size: 90,
                       ),
                     ),
                   ],
