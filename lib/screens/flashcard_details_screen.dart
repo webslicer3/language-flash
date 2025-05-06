@@ -74,6 +74,39 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
 
       setState(() {
         _words = snapshot.docs;
+        // Apply initial order mode
+        if (_orderMode == 'Random') {
+          _words.shuffle();
+        } else if (_orderMode == 'Hardest First') {
+          _words.sort((a, b) {
+            final aData = a.data() as Map<String, dynamic>;
+            final bData = b.data() as Map<String, dynamic>;
+            final aHard = (aData['hardness'] ?? 0).toDouble();
+            final bHard = (bData['hardness'] ?? 0).toDouble();
+            if (aHard != bHard) {
+              return bHard.compareTo(aHard);
+            }
+            return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+          });
+        } else if (_orderMode == 'Algorithm') {
+          _words.sort((a, b) {
+            final aData = a.data() as Map<String, dynamic>;
+            final bData = b.data() as Map<String, dynamic>;
+            final aHard = (aData['hardness'] ?? 0).toDouble();
+            final bHard = (bData['hardness'] ?? 0).toDouble();
+            if (aHard != bHard) {
+              return bHard.compareTo(aHard);
+            }
+            return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+          });
+          int n = _words.length;
+          int topN = (n * 0.1).ceil();
+          if (topN > 1) {
+            final topHardest = _words.sublist(0, topN)..shuffle();
+            final rest = _words.sublist(topN);
+            _words = [...topHardest, ...rest];
+          }
+        }
         _isLoading = false;
       });
     } catch (e) {
@@ -93,21 +126,59 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
     return _words[_currentIndex].data() as Map<String, dynamic>;
   }
 
-  void _handleDifficultySelection(String difficulty) {
-    // TODO: Implement spaced repetition logic
-    setState(() {
-      _reviewedCount++;
-      if (difficulty != 'Hard') {
-        _correctCount++;
+  void _handleDifficultySelection(String difficulty) async {
+    if (_words.isEmpty || _currentIndex >= _words.length) return;
+    final wordDoc = _words[_currentIndex];
+    final wordId = wordDoc.id;
+    final userId = FirebaseAuth.instance.currentUser?.uid;
+    double oldHardness = 0;
+    try {
+      oldHardness = (wordDoc['hardness'] ?? 0).toDouble();
+    } catch (_) {
+      oldHardness = 0;
+    }
+    double newHardness = oldHardness;
+    if (difficulty == 'Easy') {
+      newHardness = (oldHardness - 1).clamp(0, 10);
+    } else if (difficulty == 'Good') {
+      newHardness = (oldHardness - 0.5).clamp(0, 10);
+    } else if (difficulty == 'Hard') {
+      newHardness = (oldHardness + 1).clamp(0, 10);
+    }
+    // Update Firestore
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userId)
+          .collection('vocabLists')
+          .doc(widget.listId)
+          .collection('words')
+          .doc(wordId)
+          .update({'hardness': newHardness});
+      // Refresh words from Firestore for updated UI
+      await _loadWords();
+      setState(() {
+        _reviewedCount++;
+        if (difficulty != 'Hard') {
+          _correctCount++;
+        }
+        if (_currentIndex < _words.length - 1) {
+          _currentIndex++;
+          _isShowingFront = true;
+        } else {
+          Navigator.pop(context);
+        }
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update difficulty: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
-      if (_currentIndex < _words.length - 1) {
-        _currentIndex++;
-        _isShowingFront = true;
-      } else {
-        // TODO: Handle end of review
-        Navigator.pop(context);
-      }
-    });
+    }
   }
 
   void _handleCardTap() {
@@ -211,19 +282,38 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                             setState(() {
                                               _orderMode = newValue;
                                               _currentIndex = 0;
+                                              _isShowingFront = true;
                                               if (_orderMode == 'Random') {
                                                 _words.shuffle();
                                               } else if (_orderMode == 'Hardest First') {
                                                 _words.sort((a, b) {
                                                   final aData = a.data() as Map<String, dynamic>;
                                                   final bData = b.data() as Map<String, dynamic>;
-                                                  final aHard = aData['hardness'] ?? 0;
-                                                  final bHard = bData['hardness'] ?? 0;
+                                                  final aHard = (aData['hardness'] ?? 0).toDouble();
+                                                  final bHard = (bData['hardness'] ?? 0).toDouble();
                                                   if (aHard != bHard) {
                                                     return bHard.compareTo(aHard);
                                                   }
                                                   return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
                                                 });
+                                              } else if (_orderMode == 'Algorithm') {
+                                                _words.sort((a, b) {
+                                                  final aData = a.data() as Map<String, dynamic>;
+                                                  final bData = b.data() as Map<String, dynamic>;
+                                                  final aHard = (aData['hardness'] ?? 0).toDouble();
+                                                  final bHard = (bData['hardness'] ?? 0).toDouble();
+                                                  if (aHard != bHard) {
+                                                    return bHard.compareTo(aHard);
+                                                  }
+                                                  return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+                                                });
+                                                int n = _words.length;
+                                                int topN = (n * 0.1).ceil();
+                                                if (topN > 1) {
+                                                  final topHardest = _words.sublist(0, topN)..shuffle();
+                                                  final rest = _words.sublist(topN);
+                                                  _words = [...topHardest, ...rest];
+                                                }
                                               }
                                             });
                                           }
@@ -323,51 +413,78 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                               borderRadius: BorderRadius.circular(16),
                                             ),
                                             padding: const EdgeInsets.all(24),
-                                            child: Column(
-                                              mainAxisAlignment: MainAxisAlignment.center,
+                                            child: Stack(
                                               children: [
-                                                if (currentWord?['isVerb'] ?? false)
-                                                  ((_isShowingFront && _displayMode == 'Word First') || (!_isShowingFront && _displayMode == 'Translation First'))
-                                                    // Front: translation only
-                                                    ? Text(
-                                                        currentWord?['translation'] ?? '',
-                                                        style: const TextStyle(
-                                                          fontSize: 32,
-                                                          fontWeight: FontWeight.w500,
-                                                        ),
-                                                        textAlign: TextAlign.center,
-                                                      )
-                                                    // Back: verb forms only
-                                                    : Column(
-                                                        mainAxisAlignment: MainAxisAlignment.center,
-                                                        crossAxisAlignment: CrossAxisAlignment.center,
-                                                        children: [
-                                                          _buildTenseColumn('Past', currentWord?['past']),
-                                                          const SizedBox(height: 12),
-                                                          _buildTenseColumn('Present', currentWord?['present']),
-                                                          const SizedBox(height: 12),
-                                                          _buildTenseColumn('Future', currentWord?['future']),
-                                                        ],
-                                                      )
-                                                else if ((_isShowingFront && _displayMode == 'Word First') || (!_isShowingFront && _displayMode == 'Translation First'))
-                                                  Text(
-                                                    currentWord?['word'] ?? '',
-                                                    style: const TextStyle(
-                                                      fontSize: 32,
-                                                      fontWeight: FontWeight.bold,
+                                                // Difficulty rating in top right
+                                                Positioned(
+                                                  top: 0,
+                                                  right: 0,
+                                                  child: Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.blue.shade50,
+                                                      borderRadius: BorderRadius.circular(10),
                                                     ),
-                                                    textAlign: TextAlign.center,
-                                                  )
-                                                else
-                                                  Text(
-                                                    currentWord?['translation'] ?? '',
-                                                    style: const TextStyle(
-                                                      fontSize: 32,
-                                                      fontWeight: FontWeight.w500,
+                                                    child: Text(
+                                                      (currentWord?['hardness'] ?? '-').toString(),
+                                                      style: TextStyle(
+                                                        fontSize: 14,
+                                                        fontWeight: FontWeight.bold,
+                                                        color: Colors.blue.shade700,
+                                                      ),
                                                     ),
-                                                    textAlign: TextAlign.center,
                                                   ),
-                                                const SizedBox(height: 24),
+                                                ),
+                                                // Main card content
+                                                Center(
+                                                  child: Column(
+                                                    mainAxisAlignment: MainAxisAlignment.center,
+                                                    children: [
+                                                      if (currentWord?['isVerb'] ?? false)
+                                                        ((_isShowingFront && _displayMode == 'Word First') || (!_isShowingFront && _displayMode == 'Translation First'))
+                                                          // Front: translation only
+                                                          ? Text(
+                                                              currentWord?['translation'] ?? '',
+                                                              style: const TextStyle(
+                                                                fontSize: 32,
+                                                                fontWeight: FontWeight.w500,
+                                                              ),
+                                                              textAlign: TextAlign.center,
+                                                            )
+                                                          // Back: verb forms only
+                                                          : Column(
+                                                              mainAxisAlignment: MainAxisAlignment.center,
+                                                              crossAxisAlignment: CrossAxisAlignment.center,
+                                                              children: [
+                                                                _buildTenseColumn('Past', currentWord?['past']),
+                                                                const SizedBox(height: 12),
+                                                                _buildTenseColumn('Present', currentWord?['present']),
+                                                                const SizedBox(height: 12),
+                                                                _buildTenseColumn('Future', currentWord?['future']),
+                                                              ],
+                                                            )
+                                                      else if ((_isShowingFront && _displayMode == 'Word First') || (!_isShowingFront && _displayMode == 'Translation First'))
+                                                        Text(
+                                                          currentWord?['word'] ?? '',
+                                                          style: const TextStyle(
+                                                            fontSize: 32,
+                                                            fontWeight: FontWeight.bold,
+                                                          ),
+                                                          textAlign: TextAlign.center,
+                                                        )
+                                                      else
+                                                        Text(
+                                                          currentWord?['translation'] ?? '',
+                                                          style: const TextStyle(
+                                                            fontSize: 32,
+                                                            fontWeight: FontWeight.w500,
+                                                          ),
+                                                          textAlign: TextAlign.center,
+                                                        ),
+                                                      const SizedBox(height: 24),
+                                                    ],
+                                                  ),
+                                                ),
                                               ],
                                             ),
                                           ),

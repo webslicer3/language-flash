@@ -208,15 +208,70 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     onPressed: _updateListTitle,
                   )
           else
-            IconButton(
-              icon: const Icon(Icons.edit, color: Colors.white),
-              tooltip: 'Edit List Name',
-              onPressed: () {
-                setState(() {
-                  _isEditingTitle = true;
-                  _titleController.text = _listTitle;
-                });
-              },
+            Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit, color: Colors.white),
+                  tooltip: 'Edit List Name',
+                  onPressed: () {
+                    setState(() {
+                      _isEditingTitle = true;
+                      _titleController.text = _listTitle;
+                    });
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.refresh, color: Colors.white),
+                  tooltip: 'Reset all word difficulties',
+                  onPressed: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('Reset All Difficulties?'),
+                        content: const Text('This will set all word hardness values to 0. Are you sure?'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(false),
+                            child: const Text('Cancel'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(true),
+                            child: const Text('Reset', style: TextStyle(color: Colors.red)),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed == true) {
+                      try {
+                        final userId = FirebaseAuth.instance.currentUser?.uid;
+                        final wordsSnapshot = await FirebaseFirestore.instance
+                            .collection('users')
+                            .doc(userId)
+                            .collection('vocabLists')
+                            .doc(widget.listId)
+                            .collection('words')
+                            .get();
+                        final batch = FirebaseFirestore.instance.batch();
+                        for (var doc in wordsSnapshot.docs) {
+                          batch.update(doc.reference, {'hardness': 0});
+                        }
+                        await batch.commit();
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('All word difficulties reset!')),
+                          );
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Failed to reset: $e'), backgroundColor: Colors.red),
+                          );
+                        }
+                      }
+                    }
+                  },
+                ),
+              ],
             ),
           IconButton(
             onPressed: () {
