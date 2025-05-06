@@ -189,37 +189,46 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                   const Text('Order:'),
                                   SizedBox(
                                     width: 120,
-                                    child: DropdownButton<String>(
-                                      value: _orderMode,
-                                      isExpanded: true,
-                                      items: _orderOptions.map((String value) {
-                                        return DropdownMenuItem<String>(
-                                          value: value,
-                                          child: Text(value),
-                                        );
-                                      }).toList(),
-                                      onChanged: (String? newValue) {
-                                        if (newValue != null) {
-                                          setState(() {
-                                            _orderMode = newValue;
-                                            _currentIndex = 0;
-                                            if (_orderMode == 'Random') {
-                                              _words.shuffle();
-                                            } else if (_orderMode == 'Hardest First') {
-                                              _words.sort((a, b) {
-                                                final aData = a.data() as Map<String, dynamic>;
-                                                final bData = b.data() as Map<String, dynamic>;
-                                                final aHard = aData['hardness'] ?? 0;
-                                                final bHard = bData['hardness'] ?? 0;
-                                                if (aHard != bHard) {
-                                                  return bHard.compareTo(aHard);
-                                                }
-                                                return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
-                                              });
-                                            }
-                                          });
-                                        }
-                                      },
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        border: Border.all(color: Colors.grey.shade300, width: 1),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      child: DropdownButton<String>(
+                                        value: _orderMode,
+                                        isExpanded: true,
+                                        underline: const SizedBox(),
+                                        items: _orderOptions.map((String value) {
+                                          return DropdownMenuItem<String>(
+                                            value: value,
+                                            child: Text(value),
+                                          );
+                                        }).toList(),
+                                        onChanged: (String? newValue) {
+                                          if (newValue != null) {
+                                            setState(() {
+                                              _orderMode = newValue;
+                                              _currentIndex = 0;
+                                              if (_orderMode == 'Random') {
+                                                _words.shuffle();
+                                              } else if (_orderMode == 'Hardest First') {
+                                                _words.sort((a, b) {
+                                                  final aData = a.data() as Map<String, dynamic>;
+                                                  final bData = b.data() as Map<String, dynamic>;
+                                                  final aHard = aData['hardness'] ?? 0;
+                                                  final bHard = bData['hardness'] ?? 0;
+                                                  if (aHard != bHard) {
+                                                    return bHard.compareTo(aHard);
+                                                  }
+                                                  return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+                                                });
+                                              }
+                                            });
+                                          }
+                                        },
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -230,22 +239,31 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                   const Text('Display:'),
                                   SizedBox(
                                     width: 170,
-                                    child: DropdownButton<String>(
-                                      value: _displayMode,
-                                      isExpanded: true,
-                                      items: _displayOptions.map((String value) {
-                                        return DropdownMenuItem<String>(
-                                          value: value,
-                                          child: Text(value),
-                                        );
-                                      }).toList(),
-                                      onChanged: (String? newValue) {
-                                        if (newValue != null) {
-                                          setState(() {
-                                            _displayMode = newValue;
-                                          });
-                                        }
-                                      },
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        border: Border.all(color: Colors.grey.shade300, width: 1),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      child: DropdownButton<String>(
+                                        value: _displayMode,
+                                        isExpanded: true,
+                                        underline: const SizedBox(),
+                                        items: _displayOptions.map((String value) {
+                                          return DropdownMenuItem<String>(
+                                            value: value,
+                                            child: Text(value),
+                                          );
+                                        }).toList(),
+                                        onChanged: (String? newValue) {
+                                          if (newValue != null) {
+                                            setState(() {
+                                              _displayMode = newValue;
+                                            });
+                                          }
+                                        },
+                                      ),
                                     ),
                                   ),
                                 ],
