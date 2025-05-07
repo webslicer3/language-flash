@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:languageflash/screens/debrief_screen.dart';
 
 class FlashcardDetailsScreen extends StatefulWidget {
   final String listId;
@@ -23,6 +24,9 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
   int _correctCount = 0;
   int _reviewedCount = 0;
   bool _isLoading = true;
+  int _hardCount = 0;
+  int _easyCount = 0;
+  int _goodCount = 0;
 
   // For the 'Tap to flip' hint
   bool _showFlipHint = true;
@@ -140,10 +144,13 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
     double newHardness = oldHardness;
     if (difficulty == 'Easy') {
       newHardness = (oldHardness - 1).clamp(0, 10);
+      _easyCount++;
     } else if (difficulty == 'Good') {
       newHardness = (oldHardness - 0.5).clamp(0, 10);
+      _goodCount++;
     } else if (difficulty == 'Hard') {
       newHardness = (oldHardness + 1).clamp(0, 10);
+      _hardCount++;
     }
     // Update Firestore
     try {
@@ -196,17 +203,48 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
         title: Text(widget.listTitle),
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
-        actions: [
-          TextButton.icon(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.close, color: Colors.white),
-            label: const Text(
-              'End Review',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () async {
+            // Increment total reviews count
+            final userId = FirebaseAuth.instance.currentUser?.uid;
+            if (userId != null) {
+              await FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(userId)
+                  .collection('vocabLists')
+                  .doc(widget.listId)
+                  .update({
+                'totalReviews': FieldValue.increment(1),
+              });
+            }
+            
+            if (mounted) {
+              Navigator.pushReplacement(
+                context,
+                PageRouteBuilder(
+                  pageBuilder: (context, animation, secondaryAnimation) => DebriefScreen(
+                    listId: widget.listId,
+                    listTitle: widget.listTitle,
+                    reviewedCount: _reviewedCount,
+                    hardCount: _hardCount,
+                    easyCount: _easyCount,
+                    goodCount: _goodCount,
+                  ),
+                  transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                    const begin = Offset(-1.0, 0.0);
+                    const end = Offset.zero;
+                    const curve = Curves.easeInOut;
+                    var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+                    var offsetAnimation = animation.drive(tween);
+                    return SlideTransition(position: offsetAnimation, child: child);
+                  },
+                ),
+              );
+            }
+          },
+        ),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
