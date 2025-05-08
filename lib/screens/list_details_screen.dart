@@ -5,6 +5,7 @@ import '../widgets/word_card.dart';
 import '../widgets/inline_add_word.dart';
 import '../widgets/csv_upload_modal.dart';
 import 'flashcard_details_screen.dart';
+import 'add_word_screen.dart';
 
 enum WordSortOption {
   newestFirst,
@@ -62,6 +63,10 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   late String _listTitle;
   final TextEditingController _titleController = TextEditingController();
   bool _isUpdatingTitle = false;
+
+  bool _isEditMode = false;
+  final Map<String, TextEditingController> _controllers = {};
+  final Map<String, TextEditingController> _translationControllers = {};
 
   @override
   void initState() {
@@ -122,6 +127,13 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   void dispose() {
     _scrollController.dispose();
     _titleController.dispose();
+    // Dispose all controllers
+    for (var controller in _controllers.values) {
+      controller.dispose();
+    }
+    for (var controller in _translationControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -157,6 +169,28 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
     }
   }
 
+  Future<void> _updateWord(String wordId, String field, String value) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(FirebaseAuth.instance.currentUser?.uid)
+          .collection('vocabLists')
+          .doc(widget.listId)
+          .collection('words')
+          .doc(wordId)
+          .update({field: value});
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update word: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -166,7 +200,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         centerTitle: true,
-        title: _isEditingTitle
+        title: _isEditMode
             ? SizedBox(
                 height: 40,
                 child: TextField(
@@ -190,89 +224,86 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
         actions: [
-          if (_isEditingTitle)
-            _isUpdatingTitle
-                ? const Padding(
-                    padding: EdgeInsets.all(12.0),
-                    child: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
+          IconButton(
+            icon: Icon(_isEditMode ? Icons.check : Icons.edit, color: Colors.white),
+            tooltip: _isEditMode ? 'Save changes' : 'Edit list and words',
+            onPressed: () async {
+              if (_isEditMode) {
+                // Save list title if changed
+                if (_titleController.text.trim() != _listTitle) {
+                  await _updateListTitle();
+                }
+                // Optionally, save all word edits here if you want batch save
+              }
+              setState(() {
+                _isEditMode = !_isEditMode;
+                if (!_isEditMode) {
+                  // Clear all controllers when exiting edit mode
+                  for (var controller in _controllers.values) {
+                    controller.dispose();
+                  }
+                  _controllers.clear();
+                  for (var controller in _translationControllers.values) {
+                    controller.dispose();
+                  }
+                  _translationControllers.clear();
+                } else {
+                  _titleController.text = _listTitle;
+                }
+              });
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh, color: Colors.white),
+            tooltip: 'Reset all word difficulties',
+            onPressed: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Reset All Difficulties?'),
+                  content: const Text('This will set all word hardness values to 0. Are you sure?'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: const Text('Cancel'),
                     ),
-                  )
-                : IconButton(
-                    icon: const Icon(Icons.check, color: Colors.white),
-                    onPressed: _updateListTitle,
-                  )
-          else
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.edit, color: Colors.white),
-                  tooltip: 'Edit List Name',
-                  onPressed: () {
-                    setState(() {
-                      _isEditingTitle = true;
-                      _titleController.text = _listTitle;
-                    });
-                  },
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(true),
+                      child: const Text('Reset', style: TextStyle(color: Colors.red)),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  icon: const Icon(Icons.refresh, color: Colors.white),
-                  tooltip: 'Reset all word difficulties',
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('Reset All Difficulties?'),
-                        content: const Text('This will set all word hardness values to 0. Are you sure?'),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(context).pop(false),
-                            child: const Text('Cancel'),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.of(context).pop(true),
-                            child: const Text('Reset', style: TextStyle(color: Colors.red)),
-                          ),
-                        ],
-                      ),
+              );
+              if (confirmed == true) {
+                try {
+                  final userId = FirebaseAuth.instance.currentUser?.uid;
+                  final wordsSnapshot = await FirebaseFirestore.instance
+                      .collection('users')
+                      .doc(userId)
+                      .collection('vocabLists')
+                      .doc(widget.listId)
+                      .collection('words')
+                      .get();
+                  final batch = FirebaseFirestore.instance.batch();
+                  for (var doc in wordsSnapshot.docs) {
+                    batch.update(doc.reference, {'hardness': 0});
+                  }
+                  await batch.commit();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('All word difficulties reset!')),
                     );
-                    if (confirmed == true) {
-                      try {
-                        final userId = FirebaseAuth.instance.currentUser?.uid;
-                        final wordsSnapshot = await FirebaseFirestore.instance
-                            .collection('users')
-                            .doc(userId)
-                            .collection('vocabLists')
-                            .doc(widget.listId)
-                            .collection('words')
-                            .get();
-                        final batch = FirebaseFirestore.instance.batch();
-                        for (var doc in wordsSnapshot.docs) {
-                          batch.update(doc.reference, {'hardness': 0});
-                        }
-                        await batch.commit();
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('All word difficulties reset!')),
-                          );
-                        }
-                      } catch (e) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Failed to reset: $e'), backgroundColor: Colors.red),
-                          );
-                        }
-                      }
-                    }
-                  },
-                ),
-              ],
-            ),
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Failed to reset: $e'), backgroundColor: Colors.red),
+                    );
+                  }
+                }
+              }
+            },
+          ),
           IconButton(
             onPressed: () {
               showModalBottomSheet(
@@ -449,6 +480,14 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                           }
                           final wordDoc = words[index];
                           final wordData = wordDoc.data() as Map<String, dynamic>;
+                          final wordId = wordDoc.id;
+
+                          // Initialize controllers if in edit mode
+                          if (_isEditMode) {
+                            _controllers[wordId] ??= TextEditingController(text: wordData['word'] ?? '');
+                            _translationControllers[wordId] ??= TextEditingController(text: wordData['translation'] ?? '');
+                          }
+
                           return Dismissible(
                             key: Key(wordDoc.id),
                             direction: DismissDirection.endToStart,
@@ -531,11 +570,32 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                             },
                             child: Padding(
                               padding: const EdgeInsets.only(bottom: 8.0),
-                              child: WordCard(
-                                wordId: wordDoc.id,
-                                listId: widget.listId,
-                                word: wordData,
-                              ),
+                              child: _isEditMode
+                                ? Card(
+                                    child: ListTile(
+                                      title: TextField(
+                                        controller: _controllers[wordId],
+                                        decoration: const InputDecoration(
+                                          border: InputBorder.none,
+                                          contentPadding: EdgeInsets.symmetric(horizontal: 16),
+                                        ),
+                                        onSubmitted: (value) => _updateWord(wordId, 'word', value),
+                                      ),
+                                      subtitle: TextField(
+                                        controller: _translationControllers[wordId],
+                                        decoration: const InputDecoration(
+                                          border: InputBorder.none,
+                                          contentPadding: EdgeInsets.symmetric(horizontal: 16),
+                                        ),
+                                        onSubmitted: (value) => _updateWord(wordId, 'translation', value),
+                                      ),
+                                    ),
+                                  )
+                                : WordCard(
+                                    wordId: wordDoc.id,
+                                    listId: widget.listId,
+                                    word: wordData,
+                                  ),
                             ),
                           );
                         },
