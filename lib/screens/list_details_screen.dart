@@ -67,6 +67,9 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   bool _isEditMode = false;
   final Map<String, TextEditingController> _controllers = {};
   final Map<String, TextEditingController> _translationControllers = {};
+  final Map<String, TextEditingController> _pastControllers = {};
+  final Map<String, TextEditingController> _presentControllers = {};
+  final Map<String, TextEditingController> _futureControllers = {};
 
   @override
   void initState() {
@@ -132,6 +135,15 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       controller.dispose();
     }
     for (var controller in _translationControllers.values) {
+      controller.dispose();
+    }
+    for (var controller in _pastControllers.values) {
+      controller.dispose();
+    }
+    for (var controller in _presentControllers.values) {
+      controller.dispose();
+    }
+    for (var controller in _futureControllers.values) {
       controller.dispose();
     }
     super.dispose();
@@ -233,7 +245,37 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                 if (_titleController.text.trim() != _listTitle) {
                   await _updateListTitle();
                 }
-                // Optionally, save all word edits here if you want batch save
+                // Save all word edits (word, translation, participles)
+                final wordsSnapshot = await FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(FirebaseAuth.instance.currentUser?.uid)
+                    .collection('vocabLists')
+                    .doc(widget.listId)
+                    .collection('words')
+                    .get();
+                final batch = FirebaseFirestore.instance.batch();
+                for (var doc in wordsSnapshot.docs) {
+                  final wordId = doc.id;
+                  final wordData = doc.data() as Map<String, dynamic>;
+                  if (_controllers[wordId]?.text.trim() != (wordData['word'] ?? '')) {
+                    batch.update(doc.reference, {'word': _controllers[wordId]?.text.trim() ?? ''});
+                  }
+                  if (_translationControllers[wordId]?.text.trim() != (wordData['translation'] ?? '')) {
+                    batch.update(doc.reference, {'translation': _translationControllers[wordId]?.text.trim() ?? ''});
+                  }
+                  if ((wordData['isVerb'] ?? false)) {
+                    if (_pastControllers[wordId]?.text.trim() != (wordData['past'] ?? '')) {
+                      batch.update(doc.reference, {'past': _pastControllers[wordId]?.text.trim() ?? ''});
+                    }
+                    if (_presentControllers[wordId]?.text.trim() != (wordData['present'] ?? '')) {
+                      batch.update(doc.reference, {'present': _presentControllers[wordId]?.text.trim() ?? ''});
+                    }
+                    if (_futureControllers[wordId]?.text.trim() != (wordData['future'] ?? '')) {
+                      batch.update(doc.reference, {'future': _futureControllers[wordId]?.text.trim() ?? ''});
+                    }
+                  }
+                }
+                await batch.commit();
               }
               setState(() {
                 _isEditMode = !_isEditMode;
@@ -247,6 +289,18 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     controller.dispose();
                   }
                   _translationControllers.clear();
+                  for (var controller in _pastControllers.values) {
+                    controller.dispose();
+                  }
+                  _pastControllers.clear();
+                  for (var controller in _presentControllers.values) {
+                    controller.dispose();
+                  }
+                  _presentControllers.clear();
+                  for (var controller in _futureControllers.values) {
+                    controller.dispose();
+                  }
+                  _futureControllers.clear();
                 } else {
                   _titleController.text = _listTitle;
                 }
@@ -486,6 +540,11 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                           if (_isEditMode) {
                             _controllers[wordId] ??= TextEditingController(text: wordData['word'] ?? '');
                             _translationControllers[wordId] ??= TextEditingController(text: wordData['translation'] ?? '');
+                            if (wordData['isVerb'] ?? false) {
+                              _pastControllers[wordId] ??= TextEditingController(text: wordData['past'] ?? '');
+                              _presentControllers[wordId] ??= TextEditingController(text: wordData['present'] ?? '');
+                              _futureControllers[wordId] ??= TextEditingController(text: wordData['future'] ?? '');
+                            }
                           }
 
                           return Dismissible(
@@ -572,22 +631,80 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                               padding: const EdgeInsets.only(bottom: 8.0),
                               child: _isEditMode
                                 ? Card(
-                                    child: ListTile(
-                                      title: TextField(
-                                        controller: _controllers[wordId],
-                                        decoration: const InputDecoration(
-                                          border: InputBorder.none,
-                                          contentPadding: EdgeInsets.symmetric(horizontal: 16),
-                                        ),
-                                        onSubmitted: (value) => _updateWord(wordId, 'word', value),
-                                      ),
-                                      subtitle: TextField(
-                                        controller: _translationControllers[wordId],
-                                        decoration: const InputDecoration(
-                                          border: InputBorder.none,
-                                          contentPadding: EdgeInsets.symmetric(horizontal: 16),
-                                        ),
-                                        onSubmitted: (value) => _updateWord(wordId, 'translation', value),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(16.0),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Expanded(
+                                                flex: 1,
+                                                child: TextField(
+                                                  controller: _controllers[wordId],
+                                                  decoration: const InputDecoration(
+                                                    border: InputBorder.none,
+                                                    contentPadding: EdgeInsets.symmetric(horizontal: 8),
+                                                    hintText: 'Word',
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 16),
+                                              Expanded(
+                                                flex: 1,
+                                                child: TextField(
+                                                  controller: _translationControllers[wordId],
+                                                  decoration: const InputDecoration(
+                                                    border: InputBorder.none,
+                                                    contentPadding: EdgeInsets.symmetric(horizontal: 8),
+                                                    hintText: 'Translation',
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          if (wordData['isVerb'] ?? false) ...[
+                                            const SizedBox(height: 12),
+                                            Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Expanded(
+                                                  child: TextField(
+                                                    controller: _pastControllers[wordId],
+                                                    decoration: const InputDecoration(
+                                                      border: InputBorder.none,
+                                                      contentPadding: EdgeInsets.symmetric(horizontal: 8),
+                                                      hintText: 'Past',
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: TextField(
+                                                    controller: _presentControllers[wordId],
+                                                    decoration: const InputDecoration(
+                                                      border: InputBorder.none,
+                                                      contentPadding: EdgeInsets.symmetric(horizontal: 8),
+                                                      hintText: 'Present',
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: TextField(
+                                                    controller: _futureControllers[wordId],
+                                                    decoration: const InputDecoration(
+                                                      border: InputBorder.none,
+                                                      contentPadding: EdgeInsets.symmetric(horizontal: 8),
+                                                      hintText: 'Future',
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                     ),
                                   )
