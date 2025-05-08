@@ -254,28 +254,42 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     .collection('words')
                     .get();
                 final batch = FirebaseFirestore.instance.batch();
+                int changedCount = 0;
                 for (var doc in wordsSnapshot.docs) {
                   final wordId = doc.id;
                   final wordData = doc.data() as Map<String, dynamic>;
-                  if (_controllers[wordId]?.text.trim() != (wordData['word'] ?? '')) {
+                  bool changed = false;
+                  String norm(String? s) => (s ?? '').trim();
+                  if (norm(_controllers[wordId]?.text) != norm(wordData['word'])) {
                     batch.update(doc.reference, {'word': _controllers[wordId]?.text.trim() ?? ''});
+                    changed = true;
                   }
-                  if (_translationControllers[wordId]?.text.trim() != (wordData['translation'] ?? '')) {
+                  if (norm(_translationControllers[wordId]?.text) != norm(wordData['translation'])) {
                     batch.update(doc.reference, {'translation': _translationControllers[wordId]?.text.trim() ?? ''});
+                    changed = true;
                   }
                   if ((wordData['isVerb'] ?? false)) {
-                    if (_pastControllers[wordId]?.text.trim() != (wordData['past'] ?? '')) {
+                    if (norm(_pastControllers[wordId]?.text) != norm(wordData['past'])) {
                       batch.update(doc.reference, {'past': _pastControllers[wordId]?.text.trim() ?? ''});
+                      changed = true;
                     }
-                    if (_presentControllers[wordId]?.text.trim() != (wordData['present'] ?? '')) {
+                    if (norm(_presentControllers[wordId]?.text) != norm(wordData['present'])) {
                       batch.update(doc.reference, {'present': _presentControllers[wordId]?.text.trim() ?? ''});
+                      changed = true;
                     }
-                    if (_futureControllers[wordId]?.text.trim() != (wordData['future'] ?? '')) {
+                    if (norm(_futureControllers[wordId]?.text) != norm(wordData['future'])) {
                       batch.update(doc.reference, {'future': _futureControllers[wordId]?.text.trim() ?? ''});
+                      changed = true;
                     }
                   }
+                  if (changed) changedCount++;
                 }
                 await batch.commit();
+                if (changedCount > 0 && mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('$changedCount word${changedCount == 1 ? '' : 's'} updated successfully!')),
+                  );
+                }
               }
               setState(() {
                 _isEditMode = !_isEditMode;
