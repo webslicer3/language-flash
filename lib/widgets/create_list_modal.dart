@@ -109,6 +109,22 @@ class _CreateListModalState extends State<CreateListModal> {
     if (user == null) return;
 
     try {
+      // Get the highest position value for the selected language
+      final positionSnapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('vocabLists')
+          .where('language', isEqualTo: _selectedLanguage)
+          .orderBy('position', descending: true)
+          .limit(1)
+          .get();
+
+      int position = 0;
+      if (positionSnapshot.docs.isNotEmpty) {
+        position = (positionSnapshot.docs.first.data()['position'] as int?) ?? 0;
+        position += 1;
+      }
+
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
@@ -118,6 +134,7 @@ class _CreateListModalState extends State<CreateListModal> {
         'language': _selectedLanguage,
         'languageCode': _languages[_selectedLanguage],
         'createdAt': FieldValue.serverTimestamp(),
+        'position': position,
       });
 
       if (mounted) {

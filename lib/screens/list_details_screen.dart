@@ -464,6 +464,12 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     const SizedBox(width: 16),
                     FilledButton.icon(
                       onPressed: () {
+                        if (_isEditMode) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Please finish editing first')),
+                          );
+                          return;
+                        }
                         setState(() => _isAddingWord = true);
                         // Wait for the widget to be built before scrolling
                         WidgetsBinding.instance.addPostFrameCallback((_) {

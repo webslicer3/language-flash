@@ -4,9 +4,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/vocab_list_card.dart';
 import '../widgets/create_list_modal.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
   // Map language names to flag emojis
   static const Map<String, String> _languageFlags = {
     'Dutch': '🇳🇱',
@@ -93,6 +98,37 @@ class HomeScreen extends StatelessWidget {
     'Other': '🌐',
   };
 
+  List<String> _orderedLanguages = [];
+  Map<String, List<DocumentSnapshot>> _listsByLanguage = {};
+
+  Future<void> _updateLanguagePosition(String language, int newPosition) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      // Get all lists for this language
+      final listsSnapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('vocabLists')
+          .where('language', isEqualTo: language)
+          .get();
+
+      // Update position for all lists in this language
+      final batch = FirebaseFirestore.instance.batch();
+      for (var doc in listsSnapshot.docs) {
+        batch.update(doc.reference, {'position': newPosition});
+      }
+      await batch.commit();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error updating position: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -109,6 +145,8 @@ class HomeScreen extends StatelessWidget {
             .collection('users')
             .doc(user?.uid)
             .collection('vocabLists')
+            .orderBy('position')
+            .orderBy('createdAt')
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -119,34 +157,79 @@ class HomeScreen extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
 
-          // Group lists by language
+          // Group lists by language and update local order
           final listsByLanguage = <String, List<DocumentSnapshot>>{};
           for (var doc in snapshot.data!.docs) {
             final data = doc.data() as Map<String, dynamic>;
             final language = data['language'] as String;
             listsByLanguage.putIfAbsent(language, () => []).add(doc);
           }
+          _listsByLanguage = listsByLanguage;
+          // If _orderedLanguages is empty or out of sync, update it
+          final firestoreOrder = listsByLanguage.keys.toList();
+          if (_orderedLanguages.length != firestoreOrder.length ||
+              !_orderedLanguages.every((lang) => firestoreOrder.contains(lang))) {
+            _orderedLanguages = List<String>.from(firestoreOrder);
+          }
 
-          return ListView.builder(
+          // Debug prints
+          print('Loaded ${snapshot.data!.docs.length} vocab list docs');
+          print('Grouped by language: ${listsByLanguage.keys.toList()}');
+
+          if (listsByLanguage.isEmpty) {
+            return Center(
+              child: Text(
+                'No vocab lists found.\nTry adding a new list!',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18, color: Colors.grey.shade600),
+              ),
+            );
+          }
+
+          return ReorderableListView.builder(
+            buildDefaultDragHandles: false,
+            onReorder: (oldIndex, newIndex) {
+              setState(() {
+                if (oldIndex < newIndex) {
+                  newIndex -= 1;
+                }
+                final language = _orderedLanguages.removeAt(oldIndex);
+                _orderedLanguages.insert(newIndex, language);
+                // Update Firestore positions in the background
+                for (int i = 0; i < _orderedLanguages.length; i++) {
+                  _updateLanguagePosition(_orderedLanguages[i], i);
+                }
+              });
+            },
             padding: const EdgeInsets.all(16),
-            itemCount: listsByLanguage.length,
+            itemCount: _orderedLanguages.length,
             itemBuilder: (context, index) {
-              final language = listsByLanguage.keys.elementAt(index);
-              final lists = listsByLanguage[language]!;
+              final language = _orderedLanguages[index];
+              final lists = _listsByLanguage[language]!;
 
               return Column(
+                key: ValueKey(language),
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8.0),
-                    child: Text(
-                      _languageFlags[language] != null
-                          ? '$language ${_languageFlags[language]}'
-                          : language,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    child: Row(
+                      children: [
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: const Icon(Icons.drag_handle, color: Colors.grey),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _languageFlags[language] != null
+                              ? '$language ${_languageFlags[language]}'
+                              : language,
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   ...lists.map((doc) => Dismissible(
