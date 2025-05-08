@@ -325,6 +325,12 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
             icon: const Icon(Icons.refresh, color: Colors.white),
             tooltip: 'Reset all word difficulties',
             onPressed: () async {
+              if (_isEditMode) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Please finish editing first')),
+                );
+                return;
+              }
               final confirmed = await showDialog<bool>(
                 context: context,
                 builder: (context) => AlertDialog(
@@ -374,6 +380,12 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
           ),
           IconButton(
             onPressed: () {
+              if (_isEditMode) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Please finish editing first')),
+                );
+                return;
+              }
               showModalBottomSheet(
                 context: context,
                 isScrollControlled: true,
@@ -736,6 +748,12 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                 padding: const EdgeInsets.all(16),
                 child: FilledButton.icon(
                   onPressed: () {
+                    if (_isEditMode) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Please finish editing first')),
+                      );
+                      return;
+                    }
                     Navigator.push(
                       context,
                       MaterialPageRoute(
