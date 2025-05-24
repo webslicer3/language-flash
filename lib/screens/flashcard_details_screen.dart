@@ -27,6 +27,8 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
   int _hardCount = 0;
   int _easyCount = 0;
   int _goodCount = 0;
+  // Keep track of reviewed words
+  final Set<String> _reviewedWordIds = {};
 
   // For the 'Tap to flip' hint
   bool _showFlipHint = true;
@@ -36,7 +38,15 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
   // Add state variables for dropdowns at the top of the class
   String _orderMode = 'Algorithm';
   String _displayMode = 'Word First';
-  final List<String> _orderOptions = ['Algorithm', 'Random', 'Hardest First'];
+  final List<String> _orderOptions = [
+    'Algorithm',
+    'Random',
+    'Hardest',
+    'Newest',
+    'Oldest',
+    'A to Z',
+    'Z to A'
+  ];
   final List<String> _displayOptions = ['Translation First', 'Word First', 'Random'];
 
   @override
@@ -77,11 +87,21 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
           .get();
 
       setState(() {
-        _words = snapshot.docs;
+        // Filter out already reviewed words unless we're in a non-hardness sorting mode
+        _words = _orderMode == 'Hardest' || _orderMode == 'Algorithm'
+            ? snapshot.docs.where((doc) => !_reviewedWordIds.contains(doc.id)).toList()
+            : snapshot.docs;
+        
+        // If all words have been reviewed and we're in Hardest/Algorithm mode, reset the review cycle
+        if (_words.isEmpty && (_orderMode == 'Hardest' || _orderMode == 'Algorithm')) {
+          _reviewedWordIds.clear();
+          _words = snapshot.docs;
+        }
+        
         // Apply initial order mode
         if (_orderMode == 'Random') {
           _words.shuffle();
-        } else if (_orderMode == 'Hardest First') {
+        } else if (_orderMode == 'Hardest') {
           _words.sort((a, b) {
             final aData = a.data() as Map<String, dynamic>;
             final bData = b.data() as Map<String, dynamic>;
@@ -110,6 +130,34 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
             final rest = _words.sublist(topN);
             _words = [...topHardest, ...rest];
           }
+        } else if (_orderMode == 'Newest') {
+          _words.sort((a, b) {
+            final aData = a.data() as Map<String, dynamic>;
+            final bData = b.data() as Map<String, dynamic>;
+            final aTime = (aData['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+            final bTime = (bData['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+            return bTime.compareTo(aTime);
+          });
+        } else if (_orderMode == 'Oldest') {
+          _words.sort((a, b) {
+            final aData = a.data() as Map<String, dynamic>;
+            final bData = b.data() as Map<String, dynamic>;
+            final aTime = (aData['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+            final bTime = (bData['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+            return aTime.compareTo(bTime);
+          });
+        } else if (_orderMode == 'A to Z') {
+          _words.sort((a, b) {
+            final aData = a.data() as Map<String, dynamic>;
+            final bData = b.data() as Map<String, dynamic>;
+            return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+          });
+        } else if (_orderMode == 'Z to A') {
+          _words.sort((a, b) {
+            final aData = a.data() as Map<String, dynamic>;
+            final bData = b.data() as Map<String, dynamic>;
+            return (bData['word'] ?? '').compareTo(aData['word'] ?? '');
+          });
         }
         _isLoading = false;
       });
@@ -134,6 +182,9 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
     if (_words.isEmpty || _currentIndex >= _words.length) return;
     final wordDoc = _words[_currentIndex];
     final wordId = wordDoc.id;
+    // Add the word to reviewed set
+    _reviewedWordIds.add(wordId);
+    
     final userId = FirebaseAuth.instance.currentUser?.uid;
     double oldHardness = 0;
     try {
@@ -143,13 +194,13 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
     }
     double newHardness = oldHardness;
     if (difficulty == 'Easy') {
-      newHardness = (oldHardness - 1).clamp(0, 10);
+      newHardness = (oldHardness - 1.0).clamp(0, 20);
       _easyCount++;
     } else if (difficulty == 'Good') {
-      newHardness = (oldHardness - 0.5).clamp(0, 10);
+      newHardness = (oldHardness - 0.5).clamp(0, 20);
       _goodCount++;
     } else if (difficulty == 'Hard') {
-      newHardness = (oldHardness + 1).clamp(0, 10);
+      newHardness = (oldHardness + 1.5).clamp(0, 20);
       _hardCount++;
     }
     // Update Firestore
@@ -169,12 +220,9 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
         if (difficulty != 'Hard') {
           _correctCount++;
         }
-        if (_currentIndex < _words.length - 1) {
-          _currentIndex++;
-          _isShowingFront = true;
-        } else {
-          Navigator.pop(context);
-        }
+        // Move to next card, cycling back to start if at the end
+        _currentIndex = (_currentIndex + 1) % _words.length;
+        _isShowingFront = true;
       });
     } catch (e) {
       if (mounted) {
@@ -279,7 +327,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
-                              _buildStatItem('Remaining', '${_words.length - _currentIndex}'),
+                              _buildStatItem('Cards', '${_words.length}'),
                               _buildStatItem('Reviewed', '$_reviewedCount'),
                               _buildStatItem('Correct', '$_correctCount'),
                             ],
@@ -324,7 +372,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                               _isShowingFront = true;
                                               if (_orderMode == 'Random') {
                                                 _words.shuffle();
-                                              } else if (_orderMode == 'Hardest First') {
+                                              } else if (_orderMode == 'Hardest') {
                                                 _words.sort((a, b) {
                                                   final aData = a.data() as Map<String, dynamic>;
                                                   final bData = b.data() as Map<String, dynamic>;
@@ -353,6 +401,34 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                   final rest = _words.sublist(topN);
                                                   _words = [...topHardest, ...rest];
                                                 }
+                                              } else if (_orderMode == 'Newest') {
+                                                _words.sort((a, b) {
+                                                  final aData = a.data() as Map<String, dynamic>;
+                                                  final bData = b.data() as Map<String, dynamic>;
+                                                  final aTime = (aData['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+                                                  final bTime = (bData['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+                                                  return bTime.compareTo(aTime);
+                                                });
+                                              } else if (_orderMode == 'Oldest') {
+                                                _words.sort((a, b) {
+                                                  final aData = a.data() as Map<String, dynamic>;
+                                                  final bData = b.data() as Map<String, dynamic>;
+                                                  final aTime = (aData['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+                                                  final bTime = (bData['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+                                                  return aTime.compareTo(bTime);
+                                                });
+                                              } else if (_orderMode == 'A to Z') {
+                                                _words.sort((a, b) {
+                                                  final aData = a.data() as Map<String, dynamic>;
+                                                  final bData = b.data() as Map<String, dynamic>;
+                                                  return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+                                                });
+                                              } else if (_orderMode == 'Z to A') {
+                                                _words.sort((a, b) {
+                                                  final aData = a.data() as Map<String, dynamic>;
+                                                  final bData = b.data() as Map<String, dynamic>;
+                                                  return (bData['word'] ?? '').compareTo(aData['word'] ?? '');
+                                                });
                                               }
                                             });
                                           }

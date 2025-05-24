@@ -335,7 +335,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                 context: context,
                 builder: (context) => AlertDialog(
                   title: const Text('Reset All Difficulties?'),
-                  content: const Text('This will set all word hardness values to 0. Are you sure?'),
+                  content: const Text('This will set all word hardness values to 10 (neutral). Are you sure?'),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(false),
@@ -360,7 +360,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       .get();
                   final batch = FirebaseFirestore.instance.batch();
                   for (var doc in wordsSnapshot.docs) {
-                    batch.update(doc.reference, {'hardness': 0});
+                    batch.update(doc.reference, {'hardness': 10});
                   }
                   await batch.commit();
                   if (mounted) {

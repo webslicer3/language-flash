@@ -67,7 +67,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
         'isVerb': _isVerb,
         'createdAt': FieldValue.serverTimestamp(),
         'ease': 2.5,
-        'hardness': 0,
+        'hardness': 10,
       };
 
       if (_isVerb) {

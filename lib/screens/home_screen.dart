@@ -224,11 +224,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           _languageFlags[language] != null
                               ? '$language ${_languageFlags[language]}'
                               : language,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                       ],
                     ),
                   ),
@@ -308,8 +308,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         child: VocabListCard(
-                          listData: doc.data() as Map<String, dynamic>,
-                          listId: doc.id,
+                        listData: doc.data() as Map<String, dynamic>,
+                        listId: doc.id,
                         ),
                       )),
                 ],
