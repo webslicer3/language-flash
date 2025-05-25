@@ -20,6 +20,7 @@ class FlashcardDetailsScreen extends StatefulWidget {
 class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with SingleTickerProviderStateMixin {
   bool _isShowingFront = true;
   List<QueryDocumentSnapshot> _words = [];
+  int _totalCards = 0;
   int _currentIndex = 0;
   int _correctCount = 0;
   int _reviewedCount = 0;
@@ -87,6 +88,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
           .get();
 
       setState(() {
+        _totalCards = snapshot.docs.length;
         // Filter out already reviewed words unless we're in a non-hardness sorting mode
         _words = _orderMode == 'Hardest' || _orderMode == 'Algorithm'
             ? snapshot.docs.where((doc) => !_reviewedWordIds.contains(doc.id)).toList()
@@ -327,7 +329,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
-                              _buildStatItem('Cards', '${_words.length}'),
+                              _buildStatItem('Cards', '$_totalCards'),
                               _buildStatItem('Reviewed', '$_reviewedCount'),
                               _buildStatItem('Correct', '$_correctCount'),
                             ],
