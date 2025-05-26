@@ -89,12 +89,12 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
 
       setState(() {
         _totalCards = snapshot.docs.length;
-        // Filter out already reviewed words unless we're in a non-hardness sorting mode
+        // Filter out already reviewed words unless in a non-hardness sorting mode
         _words = _orderMode == 'Hardest' || _orderMode == 'Algorithm'
             ? snapshot.docs.where((doc) => !_reviewedWordIds.contains(doc.id)).toList()
             : snapshot.docs;
         
-        // If all words have been reviewed and we're in Hardest/Algorithm mode, reset the review cycle
+        // If all words have been reviewed and in Hardest/Algorithm mode, reset the review cycle
         if (_words.isEmpty && (_orderMode == 'Hardest' || _orderMode == 'Algorithm')) {
           _reviewedWordIds.clear();
           _words = snapshot.docs;
@@ -480,10 +480,11 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                         ),
                         Expanded(
                           child: Padding(
-                            padding: const EdgeInsets.all(16),
+                            padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 16.0),
                             child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisAlignment: MainAxisAlignment.start,
                               children: [
+                                const SizedBox(height: 70),
                                 GestureDetector(
                                   onTap: _handleCardTap,
                                   child: Center(
