@@ -25,10 +25,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
   final _formKey = GlobalKey<FormState>();
   final _wordController = TextEditingController();
   final _translationController = TextEditingController();
-  final _pastController = TextEditingController();
-  final _presentController = TextEditingController();
-  final _futureController = TextEditingController();
-  bool _isVerb = false;
+  final FocusNode _wordFocusNode = FocusNode();
   bool _isLoading = false;
 
   @override
@@ -38,21 +35,24 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
   void dispose() {
     _wordController.dispose();
     _translationController.dispose();
-    _pastController.dispose();
-    _presentController.dispose();
-    _futureController.dispose();
+    _wordFocusNode.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Automatically focus the word field when the form is shown
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _wordFocusNode.requestFocus();
+      }
+    });
   }
 
   void _resetForm() {
     _wordController.clear();
     _translationController.clear();
-    _pastController.clear();
-    _presentController.clear();
-    _futureController.clear();
-    setState(() {
-      _isVerb = false;
-    });
   }
 
   Future<void> _submitForm() async {
@@ -64,19 +64,10 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
       final wordData = {
         'word': _wordController.text.trim(),
         'translation': _translationController.text.trim(),
-        'isVerb': _isVerb,
         'createdAt': FieldValue.serverTimestamp(),
         'ease': 2.5,
         'hardness': 10,
       };
-
-      if (_isVerb) {
-        wordData.addAll({
-          'past': _pastController.text.trim().isEmpty ? '-' : _pastController.text.trim(),
-          'present': _presentController.text.trim().isEmpty ? '-' : _presentController.text.trim(),
-          'future': _futureController.text.trim().isEmpty ? '-' : _futureController.text.trim(),
-        });
-      }
 
       await FirebaseFirestore.instance
           .collection('users')
@@ -134,9 +125,20 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                     flex: 1,
                     child: TextFormField(
                       controller: _wordController,
-                      decoration: const InputDecoration(
+                      focusNode: _wordFocusNode,
+                      decoration: InputDecoration(
                         hintText: 'Word',
-                        border: InputBorder.none,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: Color(0xFFD1D5DB), width: 2),
+                        ),
+                        filled: true,
+                        fillColor: const Color(0xFFFAFAFA),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       ),
                       inputFormatters: [
                         LengthLimitingTextInputFormatter(30),
@@ -149,13 +151,24 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                       },
                     ),
                   ),
+                  const SizedBox(width: 12),
                   Expanded(
                     flex: 1,
                     child: TextFormField(
                       controller: _translationController,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'Translation',
-                        border: InputBorder.none,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: Color(0xFFD1D5DB), width: 2),
+                        ),
+                        filled: true,
+                        fillColor: const Color(0xFFFAFAFA),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       ),
                       textAlign: TextAlign.end,
                       inputFormatters: [
@@ -173,15 +186,8 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
               ),
               const SizedBox(height: 8),
               Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Checkbox(
-                    value: _isVerb,
-                    onChanged: (value) {
-                      setState(() => _isVerb = value ?? false);
-                    },
-                  ),
-                  const Text('Is a verb'),
-                  const Spacer(),
                   TextButton(
                     onPressed: () => widget.onComplete(),
                     child: const Text('Cancel'),
@@ -211,57 +217,6 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                   ),
                 ],
               ),
-              if (_isVerb) ...[
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _pastController,
-                        decoration: const InputDecoration(
-                          hintText: 'Past',
-                          border: InputBorder.none,
-                        ),
-                        inputFormatters: [
-                          LengthLimitingTextInputFormatter(30),
-                        ],
-                        validator: (value) {
-                          if (_isVerb && (value == null || value.trim().isEmpty)) {
-                            return 'Please enter at least one tense';
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _presentController,
-                        decoration: const InputDecoration(
-                          hintText: 'Present',
-                          border: InputBorder.none,
-                        ),
-                        inputFormatters: [
-                          LengthLimitingTextInputFormatter(30),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _futureController,
-                        decoration: const InputDecoration(
-                          hintText: 'Future',
-                          border: InputBorder.none,
-                        ),
-                        inputFormatters: [
-                          LengthLimitingTextInputFormatter(30),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
             ],
           ),
         ),

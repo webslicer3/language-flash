@@ -18,10 +18,6 @@ class _AddWordFormState extends State<AddWordForm> {
   final _formKey = GlobalKey<FormState>();
   final _wordController = TextEditingController();
   final _translationController = TextEditingController();
-  final _pastController = TextEditingController();
-  final _presentController = TextEditingController();
-  final _futureController = TextEditingController();
-  bool _isVerb = false;
   bool _isLoading = false;
 
   Future<void> _submitForm() async {
@@ -33,17 +29,8 @@ class _AddWordFormState extends State<AddWordForm> {
       final wordData = {
         'word': _wordController.text.trim(),
         'translation': _translationController.text.trim(),
-        'isVerb': _isVerb,
         'createdAt': FieldValue.serverTimestamp(),
       };
-
-      if (_isVerb) {
-        wordData.addAll({
-          'past': _pastController.text.trim(),
-          'present': _presentController.text.trim(),
-          'future': _futureController.text.trim(),
-        });
-      }
 
       await FirebaseFirestore.instance
           .collection('users')
@@ -76,9 +63,6 @@ class _AddWordFormState extends State<AddWordForm> {
   void dispose() {
     _wordController.dispose();
     _translationController.dispose();
-    _pastController.dispose();
-    _presentController.dispose();
-    _futureController.dispose();
     super.dispose();
   }
 
@@ -119,6 +103,8 @@ class _AddWordFormState extends State<AddWordForm> {
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
+                    filled: true,
+                    fillColor: Colors.white,
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
@@ -135,6 +121,8 @@ class _AddWordFormState extends State<AddWordForm> {
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
+                    filled: true,
+                    fillColor: Colors.white,
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
@@ -143,50 +131,6 @@ class _AddWordFormState extends State<AddWordForm> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Checkbox(
-                      value: _isVerb,
-                      onChanged: (value) {
-                        setState(() => _isVerb = value ?? false);
-                      },
-                    ),
-                    const Text('Is a verb'),
-                  ],
-                ),
-                if (_isVerb) ...[
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _pastController,
-                    decoration: InputDecoration(
-                      labelText: 'Past',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _presentController,
-                    decoration: InputDecoration(
-                      labelText: 'Present (or infinitive)',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _futureController,
-                    decoration: InputDecoration(
-                      labelText: 'Future',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
