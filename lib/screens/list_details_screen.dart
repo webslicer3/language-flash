@@ -4,36 +4,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/word_card.dart';
 import '../widgets/inline_add_word.dart';
 import '../widgets/csv_upload_modal.dart';
+import '../widgets/quiz_options_modal.dart';
+import '../models/enums.dart';
 import 'flashcard_details_screen.dart';
 import 'add_word_screen.dart';
-
-enum WordSortOption {
-  newestFirst,
-  oldestFirst,
-  alphabeticalAZ,
-  alphabeticalZA,
-  easiestFirst,
-  hardestFirst,
-}
-
-extension WordSortOptionExtension on WordSortOption {
-  String get displayName {
-    switch (this) {
-      case WordSortOption.newestFirst:
-        return 'Newest';
-      case WordSortOption.oldestFirst:
-        return 'Oldest';
-      case WordSortOption.alphabeticalAZ:
-        return 'A to Z';
-      case WordSortOption.alphabeticalZA:
-        return 'Z to A';
-      case WordSortOption.easiestFirst:
-        return 'Easiest';
-      case WordSortOption.hardestFirst:
-        return 'Hardest';
-    }
-  }
-}
 
 class ListDetailsScreen extends StatefulWidget {
   final String listId;
@@ -100,6 +74,9 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
         return baseQuery.orderBy('ease', descending: false);
       case WordSortOption.hardestFirst:
         return baseQuery.orderBy('ease', descending: true);
+      case WordSortOption.random:
+        // For random order, we'll fetch all documents and shuffle them in memory
+        return baseQuery;
     }
   }
 
@@ -406,7 +383,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
         ],
         backgroundColor: Colors.blue,
       ),
-      body: StreamBuilder<QuerySnapshot>(
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _wordsStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -565,7 +542,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                             );
                           }
                           final wordDoc = words[index];
-                          final wordData = wordDoc.data() as Map<String, dynamic>;
+                          final wordData = wordDoc.data();
                           final wordId = wordDoc.id;
 
                           // Initialize controllers if in edit mode
@@ -801,7 +778,14 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                             );
                             return;
                           }
-                          // TODO: Implement quiz mode navigation
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            builder: (context) => QuizOptionsModal(
+                              listId: widget.listId,
+                              listTitle: widget.listTitle,
+                            ),
+                          );
                         },
                         icon: const Icon(Icons.quiz),
                         label: const Text(
