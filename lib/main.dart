@@ -4,7 +4,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
 import 'screens/home_screen.dart';
 import 'screens/auth_screen.dart';
-import 'screens/flashcards_screen.dart';
 import 'screens/settings_screen.dart';
 
 Future<void> main() async {
@@ -61,7 +60,6 @@ class _MainScreenState extends State<MainScreen> {
 
   final List<Widget> _screens = [
     const HomeScreen(),
-    const FlashcardsScreen(),
     const SettingsScreen(),
   ];
 
@@ -78,10 +76,6 @@ class _MainScreenState extends State<MainScreen> {
           NavigationDestination(
             icon: Icon(Icons.list),
             label: 'Lists',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.flip_camera_android),
-            label: 'Flashcards',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings),
