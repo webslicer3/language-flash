@@ -29,62 +29,36 @@ class QuizDebriefScreen extends StatelessWidget {
         centerTitle: true,
         automaticallyImplyLeading: false,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24.0),
+      body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Score circle
-            Container(
-              width: 200,
-              height: 200,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isPerfect
-                    ? Colors.green.shade50
-                    : isGood
-                        ? Colors.blue.shade50
-                        : isOkay
-                            ? Colors.orange.shade50
-                            : Colors.red.shade50,
-                border: Border.all(
-                  color: isPerfect
-                      ? Colors.green.shade200
-                      : isGood
-                          ? Colors.blue.shade200
-                          : isOkay
-                              ? Colors.orange.shade200
-                              : Colors.red.shade200,
-                  width: 2,
-                ),
+            const Text(
+              'Quiz Complete!',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
               ),
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '$percentage%',
-                      style: TextStyle(
-                        fontSize: 48,
-                        fontWeight: FontWeight.bold,
-                        color: isPerfect
-                            ? Colors.green.shade700
-                            : isGood
-                                ? Colors.blue.shade700
-                                : isOkay
-                                    ? Colors.orange.shade700
-                                    : Colors.red.shade700,
-                      ),
-                    ),
-                    Text(
-                      '$correctCount/$totalQuestions',
-                      style: TextStyle(
-                        fontSize: 18,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                ),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'You got $correctCount out of $totalQuestions correct',
+              style: const TextStyle(
+                fontSize: 18,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${(correctCount / totalQuestions * 100).toStringAsFixed(1)}%',
+              style: TextStyle(
+                fontSize: 48,
+                fontWeight: FontWeight.bold,
+                color: correctCount / totalQuestions >= 0.7
+                    ? Colors.green
+                    : correctCount / totalQuestions >= 0.4
+                        ? Colors.orange
+                        : Colors.red,
               ),
             ),
             const SizedBox(height: 32),
@@ -117,7 +91,7 @@ class QuizDebriefScreen extends StatelessWidget {
                       ? 'You\'re doing really well!'
                       : isOkay
                           ? 'You\'re making progress!'
-                          : 'Don\'t give up, keep practicing!',
+                          : 'I expected better from you, really.',
               style: TextStyle(
                 fontSize: 16,
                 color: Colors.grey.shade600,

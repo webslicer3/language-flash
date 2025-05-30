@@ -131,10 +131,44 @@ class _QuizScreenState extends State<QuizScreen> {
     _answerFocusNode.requestFocus();
   }
 
-  void _checkAnswer() {
+  void _checkAnswer() async {
     final userAnswer = _answerController.text.trim().toLowerCase();
     final correctAnswer = _currentAnswer.toLowerCase();
     final isCorrect = userAnswer == correctAnswer;
+
+    // Update hardness score based on answer
+    final currentWord = _words[_currentIndex];
+    final currentHardness = currentWord.data()['hardness'] ?? 10;
+    int newHardness;
+    
+    if (isCorrect) {
+      // If correct, increase hardness (like "good" in flashcard mode)
+      newHardness = (currentHardness + 1).clamp(1, 20);
+    } else {
+      // If incorrect, decrease hardness (like "hard" in flashcard mode)
+      newHardness = (currentHardness - 2).clamp(1, 20);
+    }
+
+    // Update the hardness in Firestore
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(FirebaseAuth.instance.currentUser?.uid)
+          .collection('vocabLists')
+          .doc(widget.listId)
+          .collection('words')
+          .doc(currentWord.id)
+          .update({'hardness': newHardness});
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error updating word difficulty: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
 
     setState(() {
       _showingFeedback = true;
@@ -187,28 +221,27 @@ class _QuizScreenState extends State<QuizScreen> {
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () async {
-            // Show confirmation dialog if in infinite mode
-            if (widget.quizMode == QuizMode.infinite) {
-              final shouldExit = await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Exit Quiz?'),
-                  content: const Text('Are you sure you want to exit? Your progress will be lost.'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('Cancel'),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(true),
-                      child: const Text('Exit'),
-                    ),
-                  ],
-                ),
-              );
-              if (shouldExit != true) return;
+            // Show confirmation dialog
+            final shouldExit = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('Exit Quiz?'),
+                content: const Text('Are you sure you want to quit? Your progress will be lost.'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: const Text('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: const Text('Exit'),
+                  ),
+                ],
+              ),
+            );
+            if (shouldExit == true && mounted) {
+              Navigator.pop(context);
             }
-            if (mounted) Navigator.pop(context);
           },
         ),
       ),
