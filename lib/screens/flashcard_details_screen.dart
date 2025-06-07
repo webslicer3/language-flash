@@ -222,8 +222,13 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
         if (difficulty != 'Hard') {
           _correctCount++;
         }
-        // Move to next card, cycling back to start if at the end
-        _currentIndex = (_currentIndex + 1) % _words.length;
+        
+        // Find next card that's not the current one
+        int nextIndex = (_currentIndex + 1) % _words.length;
+        while (nextIndex != _currentIndex && _words[nextIndex].id == wordId) {
+          nextIndex = (nextIndex + 1) % _words.length;
+        }
+        _currentIndex = nextIndex;
         _isShowingFront = true;
       });
     } catch (e) {

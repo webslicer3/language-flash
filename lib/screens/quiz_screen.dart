@@ -196,7 +196,7 @@ class _QuizScreenState extends State<QuizScreen> {
                 builder: (context) => QuizDebriefScreen(
                   listId: widget.listId,
                   listTitle: widget.listTitle,
-                  totalQuestions: _totalQuestions,
+                  totalQuestions: _currentIndex,
                   correctCount: _correctCount,
                 ),
               ),
@@ -240,7 +240,27 @@ class _QuizScreenState extends State<QuizScreen> {
               ),
             );
             if (shouldExit == true && mounted) {
-              Navigator.pop(context);
+              // Show debrief screen before exiting
+              Navigator.pushReplacement(
+                context,
+                PageRouteBuilder(
+                  pageBuilder: (context, animation, secondaryAnimation) => QuizDebriefScreen(
+                    listId: widget.listId,
+                    listTitle: widget.listTitle,
+                    totalQuestions: _currentIndex,
+                    correctCount: _correctCount,
+                  ),
+                  transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                    const begin = Offset(0.0, 1.0);
+                    const end = Offset.zero;
+                    const curve = Curves.easeInOut;
+                    var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+                    var offsetAnimation = animation.drive(tween);
+                    return SlideTransition(position: offsetAnimation, child: child);
+                  },
+                  fullscreenDialog: true,
+                ),
+              );
             }
           },
         ),
