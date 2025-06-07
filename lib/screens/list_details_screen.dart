@@ -7,7 +7,6 @@ import '../widgets/csv_upload_modal.dart';
 import '../widgets/quiz_options_modal.dart';
 import '../models/enums.dart';
 import 'flashcard_details_screen.dart';
-import 'add_word_screen.dart';
 
 class ListDetailsScreen extends StatefulWidget {
   final String listId;
@@ -85,21 +84,17 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
       
-      final RenderBox? renderBox = _addWordKey.currentContext?.findRenderObject() as RenderBox?;
-      if (renderBox == null) return;
-
-      final position = renderBox.localToGlobal(Offset.zero);
-      final scrollAmount = _scrollController.offset + position.dy - 
-          MediaQuery.of(context).size.height + renderBox.size.height + 120;
+      // Calculate the maximum scroll extent
+      final maxScroll = _scrollController.position.maxScrollExtent;
+      final currentScroll = _scrollController.offset;
+      final screenHeight = MediaQuery.of(context).size.height;
       
-      // Only scroll if we need to
-      if (scrollAmount > _scrollController.offset) {
-        _scrollController.animateTo(
-          scrollAmount,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      }
+      // Scroll to the bottom with some padding
+      _scrollController.animateTo(
+        maxScroll + 100, // Add some padding to ensure we're at the bottom
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
     });
   }
 
@@ -447,11 +442,11 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                           );
                           return;
                         }
-                        setState(() => _isAddingWord = true);
-                        // Wait for the widget to be built before scrolling
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          _scrollToBottom();
+                        setState(() {
+                          _isAddingWord = true;
+                          _addMultiple = false;
                         });
+                        _scrollToBottom();
                       },
                       icon: const Icon(Icons.add),
                       label: const Text('Add Word'),

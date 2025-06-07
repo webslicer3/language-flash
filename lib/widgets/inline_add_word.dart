@@ -25,23 +25,21 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
   final _formKey = GlobalKey<FormState>();
   final _wordController = TextEditingController();
   final _translationController = TextEditingController();
+  final _pastController = TextEditingController();
+  final _presentController = TextEditingController();
+  final _futureController = TextEditingController();
   final FocusNode _wordFocusNode = FocusNode();
   bool _isLoading = false;
+  bool _showVerbOption = false;
+  bool _isVerb = false;
 
   @override
   bool get wantKeepAlive => true;
 
   @override
-  void dispose() {
-    _wordController.dispose();
-    _translationController.dispose();
-    _wordFocusNode.dispose();
-    super.dispose();
-  }
-
-  @override
   void initState() {
     super.initState();
+    _loadUserSettings();
     // Automatically focus the word field when the form is shown
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -50,9 +48,55 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
     });
   }
 
+  Future<void> _loadUserSettings() async {
+    try {
+      final userId = FirebaseAuth.instance.currentUser?.uid;
+      if (userId == null) return;
+
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userId)
+          .get();
+
+      if (userDoc.exists) {
+        final data = userDoc.data() as Map<String, dynamic>;
+        if (mounted) {
+          setState(() {
+            _showVerbOption = data['showVerbOption'] ?? false;
+            print('Verb option setting loaded in inline add: $_showVerbOption'); // Debug print
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error loading settings: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _wordController.dispose();
+    _translationController.dispose();
+    _pastController.dispose();
+    _presentController.dispose();
+    _futureController.dispose();
+    _wordFocusNode.dispose();
+    super.dispose();
+  }
+
   void _resetForm() {
     _wordController.clear();
     _translationController.clear();
+    _pastController.clear();
+    _presentController.clear();
+    _futureController.clear();
+    _isVerb = false;
   }
 
   Future<void> _submitForm() async {
@@ -69,6 +113,16 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
         'hardness': 10,
       };
 
+      // Add verb-related fields if verb option is enabled and word is marked as verb
+      if (_showVerbOption && _isVerb) {
+        wordData.addAll({
+          'isVerb': true,
+          'past': _pastController.text.trim(),
+          'present': _presentController.text.trim(),
+          'future': _futureController.text.trim(),
+        });
+      }
+
       await FirebaseFirestore.instance
           .collection('users')
           .doc(FirebaseAuth.instance.currentUser?.uid)
@@ -82,7 +136,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
       if (widget.addMultiple) {
         _resetForm();
       } else {
-      widget.onComplete();
+        widget.onComplete();
       }
     } catch (e) {
       if (mounted) {
@@ -184,6 +238,80 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                   ),
                 ],
               ),
+              if (_showVerbOption) ...[
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Text('Is this a verb?'),
+                    const SizedBox(width: 8),
+                    Switch(
+                      value: _isVerb,
+                      onChanged: (value) => setState(() => _isVerb = value),
+                      activeColor: Colors.blue,
+                    ),
+                  ],
+                ),
+                if (_isVerb) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _pastController,
+                          decoration: const InputDecoration(
+                            labelText: 'Past Tense',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: _isVerb
+                              ? (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Required';
+                                  }
+                                  return null;
+                                }
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _presentController,
+                          decoration: const InputDecoration(
+                            labelText: 'Present Tense',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: _isVerb
+                              ? (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Required';
+                                  }
+                                  return null;
+                                }
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _futureController,
+                          decoration: const InputDecoration(
+                            labelText: 'Future Tense',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: _isVerb
+                              ? (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Required';
+                                  }
+                                  return null;
+                                }
+                              : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,

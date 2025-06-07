@@ -13,6 +13,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   bool _isLoading = false;
+  bool _showVerbOption = false;
 
   @override
   void initState() {
@@ -33,6 +34,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final data = userDoc.data() as Map<String, dynamic>;
       setState(() {
         _nameController.text = data['name'] ?? '';
+        _showVerbOption = data['showVerbOption'] ?? false;
       });
     }
   }
@@ -69,6 +71,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) {
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  Future<void> _updateVerbOption(bool value) async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .update({
+        'showVerbOption': value,
+      });
+
+      setState(() => _showVerbOption = value);
+      print('Verb option updated to: $value'); // Debug print
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Verb option ${value ? 'enabled' : 'disabled'}'),
+        ),
+      );
+    } catch (e) {
+      if (mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error updating verb option: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -163,6 +197,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           backgroundColor: Colors.blue,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Preferences',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Show Verb Option',
+                            style: TextStyle(fontSize: 16),
+                          ),
+                          Switch(
+                            value: _showVerbOption,
+                            onChanged: _updateVerbOption,
+                            activeColor: Colors.blue,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'When enabled, you can mark words as verbs and specify their tenses',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey.shade600,
                         ),
                       ),
                     ],
