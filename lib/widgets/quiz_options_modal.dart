@@ -17,7 +17,7 @@ class QuizOptionsModal extends StatefulWidget {
 }
 
 class _QuizOptionsModalState extends State<QuizOptionsModal> {
-  WordSortOption _orderMode = WordSortOption.newestFirst;
+  WordSortOption _orderMode = WordSortOption.random;
   QuizDisplayMode _displayMode = QuizDisplayMode.wordFirst;
   QuizMode _quizMode = QuizMode.singlePass;
 

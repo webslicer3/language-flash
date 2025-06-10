@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../models/languages.dart';
 
 class CreateListModal extends StatefulWidget {
   const CreateListModal({super.key});
@@ -13,92 +14,6 @@ class _CreateListModalState extends State<CreateListModal> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   String? _selectedLanguage;
-
-  // Map of languages to their ISO codes
-  final Map<String, String> _languages = {
-    'Dutch': 'nl',
-    'Greek': 'el',
-    'Spanish': 'es',
-    'French': 'fr',
-    'German': 'de',
-    'Italian': 'it',
-    'Portuguese': 'pt',
-    'Russian': 'ru',
-    'Japanese': 'ja',
-    'Korean': 'ko',
-    'Chinese': 'zh',
-    'English': 'en',
-    'Arabic': 'ar',
-    'Turkish': 'tr',
-    'Polish': 'pl',
-    'Swedish': 'sv',
-    'Norwegian': 'no',
-    'Finnish': 'fi',
-    'Danish': 'da',
-    'Czech': 'cs',
-    'Hungarian': 'hu',
-    'Hebrew': 'he',
-    'Hindi': 'hi',
-    'Bengali': 'bn',
-    'Urdu': 'ur',
-    'Thai': 'th',
-    'Vietnamese': 'vi',
-    'Indonesian': 'id',
-    'Malay': 'ms',
-    'Romanian': 'ro',
-    'Ukrainian': 'uk',
-    'Bulgarian': 'bg',
-    'Serbian': 'sr',
-    'Croatian': 'hr',
-    'Slovak': 'sk',
-    'Slovenian': 'sl',
-    'Estonian': 'et',
-    'Latvian': 'lv',
-    'Lithuanian': 'lt',
-    'Filipino': 'tl',
-    'Swahili': 'sw',
-    'Persian': 'fa',
-    'Greek (Ancient)': 'grc',
-    'Esperanto': 'eo',
-    'Welsh': 'cy',
-    'Irish': 'ga',
-    'Scottish Gaelic': 'gd',
-    'Basque': 'eu',
-    'Catalan': 'ca',
-    'Galician': 'gl',
-    'Icelandic': 'is',
-    'Albanian': 'sq',
-    'Maltese': 'mt',
-    'Luxembourgish': 'lb',
-    'Macedonian': 'mk',
-    'Georgian': 'ka',
-    'Armenian': 'hy',
-    'Azerbaijani': 'az',
-    'Kazakh': 'kk',
-    'Uzbek': 'uz',
-    'Mongolian': 'mn',
-    'Tatar': 'tt',
-    'Turkmen': 'tk',
-    'Kyrgyz': 'ky',
-    'Tajik': 'tg',
-    'Pashto': 'ps',
-    'Kurdish': 'ku',
-    'Somali': 'so',
-    'Amharic': 'am',
-    'Yoruba': 'yo',
-    'Igbo': 'ig',
-    'Hausa': 'ha',
-    'Zulu': 'zu',
-    'Xhosa': 'xh',
-    'Afrikaans': 'af',
-    'Maori': 'mi',
-    'Samoan': 'sm',
-    'Tongan': 'to',
-    'Fijian': 'fj',
-    'Hawaiian': 'haw',
-    'Tahitian': 'ty',
-    'Other': 'other',
-  };
 
   Future<void> _createList() async {
     if (!_formKey.currentState!.validate() || _selectedLanguage == null) {
@@ -132,7 +47,7 @@ class _CreateListModalState extends State<CreateListModal> {
           .add({
         'title': _titleController.text.trim(),
         'language': _selectedLanguage,
-        'languageCode': _languages[_selectedLanguage],
+        'languageCode': supportedLanguages[_selectedLanguage],
         'createdAt': FieldValue.serverTimestamp(),
         'position': position,
       });
@@ -198,7 +113,7 @@ class _CreateListModalState extends State<CreateListModal> {
                 labelText: 'Select Language',
                 border: OutlineInputBorder(),
               ),
-              items: _languages.keys.map((String language) {
+              items: supportedLanguages.keys.map((String language) {
                 return DropdownMenuItem<String>(
                   value: language,
                   child: Text(language),

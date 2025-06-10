@@ -1,0 +1,358 @@
+import 'package:flutter/material.dart';
+import 'package:openai_dart/openai_dart.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'dart:convert';
+import '../models/languages.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+class ListBuilderScreen extends StatefulWidget {
+  const ListBuilderScreen({super.key});
+
+  @override
+  State<ListBuilderScreen> createState() => _ListBuilderScreenState();
+}
+
+class _ListBuilderScreenState extends State<ListBuilderScreen> {
+  String? _selectedLanguage;
+  final TextEditingController _topicController = TextEditingController();
+  final List<Map<String, String>> _suggestedWords = [];
+  bool _isLoading = false;
+  late OpenAIClient _openAIClient;
+
+  @override
+  void initState() {
+    super.initState();
+    _initOpenAI();
+  }
+
+  void _initOpenAI() {
+    final apiKey = dotenv.env['OPENAI_API_KEY'];
+    if (apiKey != null && apiKey.isNotEmpty) {
+      _openAIClient = OpenAIClient(
+        apiKey: apiKey,
+        organization: null,
+      );
+    } else {
+      debugPrint('OpenAI API key not found in .env');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('OpenAI API key not found. Please check your .env file.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _generateWords() async {
+    if (_selectedLanguage == null || _topicController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a language and enter a topic.')),
+      );
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      final prompt = '''You are a language learning assistant helping users build topic-specific vocabulary.
+
+Your task is to generate a list of 30 commonly used and practical vocabulary words in the category of "${_topicController.text.trim()}" in ${_selectedLanguage!}.
+
+Each word should be:
+- Directly related to the topic (avoid generic or unrelated words).
+- Appropriate for learners at the beginner to intermediate level.
+- A single word or short common phrase (not full sentences).
+
+For each word, provide its English translation.
+
+Respond with ONLY a valid JSON array of 30 objects. Each object must contain exactly two keys: "word" and "translation". Do not include any explanations, headers, or formatting outside of this JSON array.
+
+Example format:
+[
+  {"word": "bonjour", "translation": "hello"},
+  {"word": "au revoir", "translation": "goodbye"}
+]''';
+
+      final response = await _openAIClient.createChatCompletion(
+        request: CreateChatCompletionRequest(
+          model: ChatCompletionModel.modelId('gpt-3.5-turbo'),
+          messages: [
+            ChatCompletionMessage.user(
+              content: ChatCompletionUserMessageContent.string(prompt),
+            ),
+          ],
+          temperature: 0.7,
+        ),
+      );
+
+      final content = response.choices.first.message.content;
+      debugPrint('==== RAW API CONTENT START ====');
+      debugPrint(content ?? 'No content');
+      debugPrint('==== RAW API CONTENT END ====');
+
+      if (content == null) {
+        throw Exception('No text content in OpenAI response');
+      }
+
+      final List<Map<String, dynamic>> words = _parseWordsFromResponse(content);
+      setState(() {
+        _suggestedWords.clear();
+        _suggestedWords.addAll(words.map((w) => {
+          'word': w['word']?.toString() ?? '',
+          'translation': w['translation']?.toString() ?? '',
+          'selected': 'true',
+        }));
+      });
+    } catch (e, stackTrace) {
+      debugPrint('Error generating words: $e');
+      debugPrint('Stack trace: $stackTrace');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to generate words: $e')),
+      );
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  List<Map<String, dynamic>> _parseWordsFromResponse(String content) {
+    try {
+      final start = content.indexOf('[');
+      final end = content.lastIndexOf(']');
+      if (start != -1 && end != -1 && end > start) {
+        final jsonString = content.substring(start, end + 1);
+        debugPrint('Attempting to parse JSON: $jsonString');
+        final decoded = jsonDecode(jsonString);
+        if (decoded is List) {
+          return List<Map<String, dynamic>>.from(decoded);
+        }
+      }
+      debugPrint('No JSON array found, trying to parse entire response');
+      final decoded = jsonDecode(content);
+      if (decoded is List) {
+        return List<Map<String, dynamic>>.from(decoded);
+      }
+      throw Exception('Response is not a valid JSON array');
+    } catch (e) {
+      debugPrint('Failed to parse JSON: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> _saveListDialog() async {
+    final TextEditingController _nameController = TextEditingController();
+    String? _dialogLanguage = _selectedLanguage;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Save List'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  labelText: 'List Name',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                value: _dialogLanguage,
+                decoration: const InputDecoration(
+                  labelText: 'Language',
+                  border: OutlineInputBorder(),
+                ),
+                items: supportedLanguages.keys
+                    .map((lang) => DropdownMenuItem(value: lang, child: Text(lang)))
+                    .toList(),
+                onChanged: (value) => _dialogLanguage = value,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (_nameController.text.trim().isEmpty || _dialogLanguage == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Please enter a name and select a language.')),
+                  );
+                  return;
+                }
+                Navigator.of(context).pop(true);
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
+    );
+    if (result == true) {
+      await _saveList(_nameController.text.trim(), _dialogLanguage!);
+    }
+  }
+
+  Future<void> _saveList(String name, String language) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You must be logged in to save lists.')),
+      );
+      return;
+    }
+    final selectedWords = _suggestedWords
+        .where((w) => w['selected'] == 'true')
+        .map((w) => {
+              'word': w['word'],
+              'translation': w['translation'],
+            })
+        .toList();
+    if (selectedWords.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No words selected to save.')),
+      );
+      return;
+    }
+    try {
+      // 1. Add the list document
+      final listRef = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('vocabLists')
+          .add({
+        'name': name,
+        'language': language,
+        'languageCode': supportedLanguages[language],
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      // 2. Add each word as a document in the words subcollection
+      final wordsCollection = listRef.collection('words');
+      for (final word in selectedWords) {
+        await wordsCollection.add(word);
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('List saved successfully!')),
+      );
+    } catch (e) {
+      debugPrint('Error saving list: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to save list: $e')),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _topicController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('List Builder'),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+        centerTitle: true,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Build a Vocab List with AI',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              value: _selectedLanguage,
+              decoration: const InputDecoration(
+                labelText: 'Select Language',
+                border: OutlineInputBorder(),
+              ),
+              items: supportedLanguages.keys.map((lang) => DropdownMenuItem(value: lang, child: Text(lang))).toList(),
+              onChanged: (value) => setState(() => _selectedLanguage = value),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _topicController,
+              decoration: const InputDecoration(
+                labelText: 'Enter a topic (e.g. food, daily routine, verbs)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.auto_awesome),
+                label: _isLoading ? const Text('Generating...') : const Text('Generate Words'),
+                onPressed: _isLoading ? null : _generateWords,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blue,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _suggestedWords.isEmpty
+                      ? Center(
+                          child: Text(
+                            'AI-suggested words will appear here.',
+                            style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: _suggestedWords.length,
+                          itemBuilder: (context, index) {
+                            final word = _suggestedWords[index];
+                            return ListTile(
+                              title: Text(word['word'] ?? ''),
+                              subtitle: Text(word['translation'] ?? ''),
+                              trailing: Checkbox(
+                                value: word['selected'] == 'true',
+                                onChanged: (val) {
+                                  setState(() {
+                                    _suggestedWords[index]['selected'] = val == true ? 'true' : 'false';
+                                  });
+                                },
+                              ),
+                            );
+                          },
+                        ),
+            ),
+            if (_suggestedWords.isNotEmpty)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  ElevatedButton(
+                    onPressed: _isLoading ? null : _generateWords,
+                    child: const Text('Generate More'),
+                  ),
+                  ElevatedButton(
+                    onPressed: _isLoading ? null : _saveListDialog,
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                    child: const Text('Save List'),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

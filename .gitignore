@@ -50,3 +50,6 @@ ios/Podfile.lock
 
 # Firebase auto-generated file (optional)
 lib/firebase_options.dart
+
+# environment variables
+.env

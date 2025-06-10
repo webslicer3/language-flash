@@ -1,13 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'dart:io';
 import 'firebase_options.dart';
 import 'screens/home_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/list_builder_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // Load environment variables
+  try {
+    await dotenv.load();
+    print('Successfully loaded .env file');
+  } catch (e) {
+    print('Error loading .env file: $e');
+  }
+  
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
@@ -60,6 +72,7 @@ class _MainScreenState extends State<MainScreen> {
 
   final List<Widget> _screens = [
     const HomeScreen(),
+    const ListBuilderScreen(),
     const SettingsScreen(),
   ];
 
@@ -76,6 +89,10 @@ class _MainScreenState extends State<MainScreen> {
           NavigationDestination(
             icon: Icon(Icons.list),
             label: 'Lists',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.lightbulb),
+            label: 'List Builder',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings),

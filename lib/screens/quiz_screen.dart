@@ -138,7 +138,7 @@ class _QuizScreenState extends State<QuizScreen> {
 
     // Update hardness score based on answer
     final currentWord = _words[_currentIndex];
-    final currentHardness = currentWord.data()['hardness'] ?? 10;
+    final currentHardness = (currentWord.data()['hardness'] ?? 10).toInt();
     int newHardness;
     
     if (isCorrect) {
