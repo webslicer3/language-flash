@@ -7,6 +7,7 @@ import '../widgets/csv_upload_modal.dart';
 import '../widgets/quiz_options_modal.dart';
 import '../models/enums.dart';
 import 'flashcard_details_screen.dart';
+import 'home_screen.dart';
 
 class ListDetailsScreen extends StatefulWidget {
   final String listId;
@@ -181,7 +182,9 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          },
         ),
         centerTitle: true,
         title: _isEditMode

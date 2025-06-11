@@ -5,6 +5,7 @@ import 'dart:convert';
 import '../models/languages.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'list_details_screen.dart';
 
 class ListBuilderScreen extends StatefulWidget {
   const ListBuilderScreen({super.key});
@@ -65,6 +66,8 @@ Each word should be:
 - A single word or short common phrase (not full sentences).
 
 For each word, provide its English translation.
+
+If you are providing parts of verbs, provide the infinitive form, and make sure the english translation says "to eat" or "to go" or "i eat" or "i go" so it's clear what the word is.
 
 Respond with ONLY a valid JSON array of 30 objects. Each object must contain exactly two keys: "word" and "translation". Do not include any explanations, headers, or formatting outside of this JSON array.
 
@@ -140,70 +143,107 @@ Example format:
   }
 
   Future<void> _saveListDialog() async {
-    final TextEditingController _nameController = TextEditingController();
+    final TextEditingController _nameController = TextEditingController(text: _topicController.text);
     String? _dialogLanguage = _selectedLanguage;
-    final result = await showDialog<bool>(
+    bool isSaving = false;
+    final result = await showDialog<DocumentReference>(
       context: context,
+      barrierDismissible: !isSaving,
       builder: (context) {
-        return AlertDialog(
-          title: const Text('Save List'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'List Name',
-                  border: OutlineInputBorder(),
-                ),
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('Save List'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: _nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'List Name',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    value: _dialogLanguage,
+                    decoration: const InputDecoration(
+                      labelText: 'Language',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: supportedLanguages.keys
+                        .map((lang) => DropdownMenuItem(value: lang, child: Text(lang)))
+                        .toList(),
+                    onChanged: isSaving ? null : (value) => setState(() => _dialogLanguage = value),
+                  ),
+                  if (isSaving)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 24.0),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                ],
               ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                value: _dialogLanguage,
-                decoration: const InputDecoration(
-                  labelText: 'Language',
-                  border: OutlineInputBorder(),
+              actions: [
+                TextButton(
+                  onPressed: isSaving ? null : () => Navigator.of(context).pop(null),
+                  child: const Text('Cancel'),
                 ),
-                items: supportedLanguages.keys
-                    .map((lang) => DropdownMenuItem(value: lang, child: Text(lang)))
-                    .toList(),
-                onChanged: (value) => _dialogLanguage = value,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (_nameController.text.trim().isEmpty || _dialogLanguage == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Please enter a name and select a language.')),
-                  );
-                  return;
-                }
-                Navigator.of(context).pop(true);
-              },
-              child: const Text('Save'),
-            ),
-          ],
+                ElevatedButton(
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          if (_nameController.text.trim().isEmpty || _dialogLanguage == null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Please enter a name and select a language.')),
+                            );
+                            return;
+                          }
+                          setState(() => isSaving = true);
+                          final listRef = await _saveList(_nameController.text.trim(), _dialogLanguage!);
+                          if (context.mounted && listRef != null) {
+                            Navigator.of(context).pop(listRef);
+                          }
+                        },
+                  child: const Text('Save'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ],
+            );
+          },
         );
       },
     );
-    if (result == true) {
-      await _saveList(_nameController.text.trim(), _dialogLanguage!);
+
+    if (result is DocumentReference) {
+      // After modal closes, navigate to the new list and reset builder
+      if (mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => ListDetailsScreen(
+              listId: result.id,
+              listTitle: _nameController.text.trim(),
+            ),
+          ),
+        );
+        setState(() {
+          _topicController.clear();
+          _suggestedWords.clear();
+          _selectedLanguage = null;
+        });
+      }
     }
   }
 
-  Future<void> _saveList(String name, String language) async {
+  Future<DocumentReference?> _saveList(String name, String language) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('You must be logged in to save lists.')),
       );
-      return;
+      return null;
     }
     final selectedWords = _suggestedWords
         .where((w) => w['selected'] == 'true')
@@ -216,35 +256,57 @@ Example format:
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No words selected to save.')),
       );
-      return;
+      return null;
     }
     try {
+      // Get the highest position value for the selected language
+      final positionSnapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('vocabLists')
+          .where('language', isEqualTo: language)
+          .orderBy('position', descending: true)
+          .limit(1)
+          .get();
+      int position = 0;
+      if (positionSnapshot.docs.isNotEmpty) {
+        position = (positionSnapshot.docs.first.data()['position'] as int?) ?? 0;
+        position += 1;
+      }
       // 1. Add the list document
       final listRef = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .collection('vocabLists')
           .add({
-        'name': name,
+        'title': name,
         'language': language,
         'languageCode': supportedLanguages[language],
         'createdAt': FieldValue.serverTimestamp(),
+        'position': position,
       });
 
       // 2. Add each word as a document in the words subcollection
       final wordsCollection = listRef.collection('words');
       for (final word in selectedWords) {
-        await wordsCollection.add(word);
+        await wordsCollection.add({
+          ...word,
+          'createdAt': FieldValue.serverTimestamp(),
+          'hardness': 10,
+        });
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('List saved successfully!')),
       );
+
+      return listRef;
     } catch (e) {
       debugPrint('Error saving list: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to save list: $e')),
       );
+      return null;
     }
   }
 
@@ -345,7 +407,10 @@ Example format:
                   ),
                   ElevatedButton(
                     onPressed: _isLoading ? null : _saveListDialog,
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                    ),
                     child: const Text('Save List'),
                   ),
                 ],
