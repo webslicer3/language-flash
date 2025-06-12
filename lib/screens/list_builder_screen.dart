@@ -100,12 +100,17 @@ Example format:
 
       final List<Map<String, dynamic>> words = _parseWordsFromResponse(content);
       setState(() {
-        _suggestedWords.clear();
-        _suggestedWords.addAll(words.map((w) => {
+        // Keep only the selected words from the current list
+        final selectedWords = _suggestedWords.where((w) => w['selected'] == 'true').toList();
+        // Add the new words
+        selectedWords.addAll(words.map((w) => {
           'word': w['word']?.toString() ?? '',
           'translation': w['translation']?.toString() ?? '',
           'selected': 'true',
         }));
+        // Update the list with the combined words
+        _suggestedWords.clear();
+        _suggestedWords.addAll(selectedWords);
       });
     } catch (e, stackTrace) {
       debugPrint('Error generating words: $e');
