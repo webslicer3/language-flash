@@ -71,9 +71,9 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       case WordSortOption.alphabeticalZA:
         return baseQuery.orderBy('word', descending: true);
       case WordSortOption.easiestFirst:
-        return baseQuery.orderBy('ease', descending: false);
+        return baseQuery.orderBy('hardness', descending: true);
       case WordSortOption.hardestFirst:
-        return baseQuery.orderBy('ease', descending: true);
+        return baseQuery.orderBy('hardness', descending: false);
       case WordSortOption.random:
         // For random order, we'll fetch all documents and shuffle them in memory
         return baseQuery;
@@ -132,16 +132,23 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw Exception('Not signed in');
+      
+      // Update only the title field in Firestore
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .collection('vocabLists')
           .doc(widget.listId)
           .update({'title': newTitle});
-      setState(() {
-        _listTitle = newTitle;
-        _isEditingTitle = false;
-      });
+      
+      // Update local state without affecting word controllers
+      if (mounted) {
+        setState(() {
+          _listTitle = newTitle;
+          _isEditingTitle = false;
+        });
+      }
+      
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('List name updated')),
       );
@@ -150,7 +157,9 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
         SnackBar(content: Text('Error updating name: $e')),
       );
     } finally {
-      setState(() => _isUpdatingTitle = false);
+      if (mounted) {
+        setState(() => _isUpdatingTitle = false);
+      }
     }
   }
 

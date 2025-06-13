@@ -332,95 +332,133 @@ Example format:
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Build a Vocab List with AI',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              value: _selectedLanguage,
-              decoration: const InputDecoration(
-                labelText: 'Select Language',
-                border: OutlineInputBorder(),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Build a Vocab List with AI',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
-              items: supportedLanguages.keys.map((lang) => DropdownMenuItem(value: lang, child: Text(lang))).toList(),
-              onChanged: (value) => setState(() => _selectedLanguage = value),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _topicController,
-              decoration: const InputDecoration(
-                labelText: 'Enter a topic (e.g. food, daily routine, verbs)',
-                border: OutlineInputBorder(),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                value: _selectedLanguage,
+                decoration: const InputDecoration(
+                  labelText: 'Select Language',
+                  border: OutlineInputBorder(),
+                ),
+                items: supportedLanguages.keys.map((lang) => DropdownMenuItem(value: lang, child: Text(lang))).toList(),
+                onChanged: (value) => setState(() => _selectedLanguage = value),
               ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                icon: const Icon(Icons.auto_awesome),
-                label: _isLoading ? const Text('Generating...') : const Text('Generate Words'),
-                onPressed: _isLoading ? null : _generateWords,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _topicController,
+                decoration: const InputDecoration(
+                  labelText: 'Enter a topic (e.g. food, daily routine, verbs)',
+                  border: OutlineInputBorder(),
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
-            Expanded(
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _suggestedWords.isEmpty
-                      ? Center(
-                          child: Text(
-                            'AI-suggested words will appear here.',
-                            style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
-                          ),
-                        )
-                      : ListView.builder(
-                          itemCount: _suggestedWords.length,
-                          itemBuilder: (context, index) {
-                            final word = _suggestedWords[index];
-                            return ListTile(
-                              title: Text(word['word'] ?? ''),
-                              subtitle: Text(word['translation'] ?? ''),
-                              trailing: Checkbox(
-                                value: word['selected'] == 'true',
-                                onChanged: (val) {
-                                  setState(() {
-                                    _suggestedWords[index]['selected'] = val == true ? 'true' : 'false';
-                                  });
-                                },
-                              ),
-                            );
-                          },
-                        ),
-            ),
-            if (_suggestedWords.isNotEmpty)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _generateWords,
-                    child: const Text('Generate More'),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.auto_awesome),
+                  label: _isLoading ? const Text('Generating...') : const Text('Generate Words'),
+                  onPressed: _isLoading ? null : _generateWords,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _saveListDialog,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      foregroundColor: Colors.white,
-                    ),
-                    child: const Text('Save List'),
-                  ),
-                ],
+                ),
               ),
-          ],
+              const SizedBox(height: 24),
+              if (_isLoading)
+                const Center(child: CircularProgressIndicator())
+              else if (_suggestedWords.isEmpty)
+                Center(
+                  child: Text(
+                    'AI-suggested words will appear here.',
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
+                  ),
+                )
+              else
+                Column(
+                  children: [
+                    for (int index = 0; index < _suggestedWords.length; index++)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: Card(
+                          elevation: 1,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                              color: Colors.grey.shade200,
+                              width: 1,
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _suggestedWords[index]['word'] ?? '',
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _suggestedWords[index]['translation'] ?? '',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: Colors.grey.shade700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Checkbox(
+                                  value: _suggestedWords[index]['selected'] == 'true',
+                                  onChanged: (val) {
+                                    setState(() {
+                                      _suggestedWords[index]['selected'] = val == true ? 'true' : 'false';
+                                    });
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              if (_suggestedWords.isNotEmpty)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    ElevatedButton(
+                      onPressed: _isLoading ? null : _generateWords,
+                      child: const Text('Generate More'),
+                    ),
+                    ElevatedButton(
+                      onPressed: _isLoading ? null : _saveListDialog,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.green,
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text('Save List'),
+                    ),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
     );
