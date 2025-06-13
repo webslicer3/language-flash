@@ -14,6 +14,7 @@ class _CreateListModalState extends State<CreateListModal> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   String? _selectedLanguage;
+  String? _errorMessage;
 
   Future<void> _createList() async {
     if (!_formKey.currentState!.validate() || _selectedLanguage == null) {
@@ -24,6 +25,25 @@ class _CreateListModalState extends State<CreateListModal> {
     if (user == null) return;
 
     try {
+      // Check for duplicate list name in the same language
+      final trimmedTitle = _titleController.text.trim();
+      final existing = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('vocabLists')
+          .where('language', isEqualTo: _selectedLanguage)
+          .where('title', isEqualTo: trimmedTitle)
+          .get();
+      if (existing.docs.isNotEmpty) {
+        setState(() {
+          _errorMessage = 'A list with this name already exists for this language. Please choose a different name.';
+        });
+        return;
+      }
+      setState(() {
+        _errorMessage = null;
+      });
+
       // Get the highest position value for the selected language
       final positionSnapshot = await FirebaseFirestore.instance
           .collection('users')
@@ -106,6 +126,14 @@ class _CreateListModalState extends State<CreateListModal> {
                 return null;
               },
             ),
+            if (_errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8.0),
+                child: Text(
+                  _errorMessage!,
+                  style: const TextStyle(color: Colors.red, fontSize: 14),
+                ),
+              ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               value: _selectedLanguage,

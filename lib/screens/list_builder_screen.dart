@@ -20,6 +20,7 @@ class _ListBuilderScreenState extends State<ListBuilderScreen> {
   final List<Map<String, String>> _suggestedWords = [];
   bool _isLoading = false;
   late OpenAIClient _openAIClient;
+  final Set<String> _allGeneratedWords = {};
 
   @override
   void initState() {
@@ -56,6 +57,19 @@ class _ListBuilderScreenState extends State<ListBuilderScreen> {
     }
     setState(() => _isLoading = true);
     try {
+      // Before generating, add all current words to the set of all generated words
+      for (final w in _suggestedWords) {
+        if (w['word'] != null && w['word']!.isNotEmpty) {
+          _allGeneratedWords.add(w['word']!.toLowerCase());
+        }
+      }
+      // Keep only checked words
+      final selectedWords = _suggestedWords.where((w) => w['selected'] == 'true').toList();
+      // Prepare exclusion list for the AI prompt
+      final excludeWords = _allGeneratedWords.toList();
+      final excludeWordsString = excludeWords.isNotEmpty
+          ? '\n\nPlease do not include any of the following words: ${excludeWords.join(", ")}'
+          : '';
       final prompt = '''You are a language learning assistant helping users build topic-specific vocabulary.
 
 Your task is to generate a list of 30 commonly used and practical vocabulary words in the category of "${_topicController.text.trim()}" in ${_selectedLanguage!}.
@@ -69,7 +83,7 @@ For each word, provide its English translation.
 
 If you are providing parts of verbs, provide the infinitive form, and make sure the english translation says "to eat" or "to go" or "i eat" or "i go" so it's clear what the word is.
 
-Respond with ONLY a valid JSON array of 30 objects. Each object must contain exactly two keys: "word" and "translation". Do not include any explanations, headers, or formatting outside of this JSON array.
+Respond with ONLY a valid JSON array of 30 objects. Each object must contain exactly two keys: "word" and "translation". Do not include any explanations, headers, or formatting outside of this JSON array.$excludeWordsString
 
 Example format:
 [
@@ -100,9 +114,7 @@ Example format:
 
       final List<Map<String, dynamic>> words = _parseWordsFromResponse(content);
       setState(() {
-        // Keep only the selected words from the current list
-        final selectedWords = _suggestedWords.where((w) => w['selected'] == 'true').toList();
-        // Add the new words
+        // Add new words (all start as checked)
         selectedWords.addAll(words.map((w) => {
           'word': w['word']?.toString() ?? '',
           'translation': w['translation']?.toString() ?? '',
@@ -151,6 +163,7 @@ Example format:
     final TextEditingController _nameController = TextEditingController(text: _topicController.text);
     String? _dialogLanguage = _selectedLanguage;
     bool isSaving = false;
+    String? errorMessage;
     final result = await showDialog<DocumentReference>(
       context: context,
       barrierDismissible: !isSaving,
@@ -169,6 +182,14 @@ Example format:
                       border: OutlineInputBorder(),
                     ),
                   ),
+                  if (errorMessage != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8.0),
+                      child: Text(
+                        errorMessage!,
+                        style: const TextStyle(color: Colors.red, fontSize: 14),
+                      ),
+                    ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     value: _dialogLanguage,
@@ -179,18 +200,13 @@ Example format:
                     items: supportedLanguages.keys
                         .map((lang) => DropdownMenuItem(value: lang, child: Text(lang)))
                         .toList(),
-                    onChanged: isSaving ? null : (value) => setState(() => _dialogLanguage = value),
+                    onChanged: null,
                   ),
-                  if (isSaving)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 24.0),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
                 ],
               ),
               actions: [
                 TextButton(
-                  onPressed: isSaving ? null : () => Navigator.of(context).pop(null),
+                  onPressed: () => Navigator.of(context).pop(null),
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton(
@@ -198,18 +214,51 @@ Example format:
                       ? null
                       : () async {
                           if (_nameController.text.trim().isEmpty || _dialogLanguage == null) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Please enter a name and select a language.')),
-                            );
+                            setState(() {
+                              errorMessage = 'Please enter a name and select a language.';
+                            });
                             return;
                           }
-                          setState(() => isSaving = true);
+                          setState(() {
+                            isSaving = true;
+                            errorMessage = null;
+                          });
+                          final user = FirebaseAuth.instance.currentUser;
+                          if (user == null) {
+                            setState(() {
+                              isSaving = false;
+                              errorMessage = 'You must be logged in to save lists.';
+                            });
+                            return;
+                          }
+                          // Check for duplicate list name in the same language
+                          final trimmedName = _nameController.text.trim();
+                          final existing = await FirebaseFirestore.instance
+                              .collection('users')
+                              .doc(user.uid)
+                              .collection('vocabLists')
+                              .where('language', isEqualTo: _dialogLanguage)
+                              .where('title', isEqualTo: trimmedName)
+                              .get();
+                          if (existing.docs.isNotEmpty) {
+                            setState(() {
+                              isSaving = false;
+                              errorMessage = 'A list with this name already exists for this language. Please choose a different name.';
+                            });
+                            return;
+                          }
                           final listRef = await _saveList(_nameController.text.trim(), _dialogLanguage!);
                           if (context.mounted && listRef != null) {
                             Navigator.of(context).pop(listRef);
                           }
                         },
-                  child: const Text('Save'),
+                  child: isSaving
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('Save'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.green,
                     foregroundColor: Colors.white,
@@ -247,6 +296,21 @@ Example format:
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('You must be logged in to save lists.')),
+      );
+      return null;
+    }
+    // Check for duplicate list name in the same language
+    final trimmedName = name.trim();
+    final existing = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('vocabLists')
+        .where('language', isEqualTo: language)
+        .where('title', isEqualTo: trimmedName)
+        .get();
+    if (existing.docs.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('A list with this name already exists for this language. Please choose a different name.')),
       );
       return null;
     }
@@ -330,136 +394,155 @@ Example format:
         foregroundColor: Colors.white,
         centerTitle: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Build a Vocab List with AI',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                value: _selectedLanguage,
-                decoration: const InputDecoration(
-                  labelText: 'Select Language',
-                  border: OutlineInputBorder(),
-                ),
-                items: supportedLanguages.keys.map((lang) => DropdownMenuItem(value: lang, child: Text(lang))).toList(),
-                onChanged: (value) => setState(() => _selectedLanguage = value),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _topicController,
-                decoration: const InputDecoration(
-                  labelText: 'Enter a topic (e.g. food, daily routine, verbs)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.auto_awesome),
-                  label: _isLoading ? const Text('Generating...') : const Text('Generate Words'),
-                  onPressed: _isLoading ? null : _generateWords,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+      body: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Build a Vocab List with AI',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                   ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              if (_isLoading)
-                const Center(child: CircularProgressIndicator())
-              else if (_suggestedWords.isEmpty)
-                Center(
-                  child: Text(
-                    'AI-suggested words will appear here.',
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    value: _selectedLanguage,
+                    decoration: const InputDecoration(
+                      labelText: 'Select Language',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: supportedLanguages.keys.map((lang) => DropdownMenuItem(value: lang, child: Text(lang))).toList(),
+                    onChanged: (value) => setState(() => _selectedLanguage = value),
                   ),
-                )
-              else
-                Column(
-                  children: [
-                    for (int index = 0; index < _suggestedWords.length; index++)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Card(
-                          elevation: 1,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(
-                              color: Colors.grey.shade200,
-                              width: 1,
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _suggestedWords[index]['word'] ?? '',
-                                        style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        _suggestedWords[index]['translation'] ?? '',
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          color: Colors.grey.shade700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Checkbox(
-                                  value: _suggestedWords[index]['selected'] == 'true',
-                                  onChanged: (val) {
-                                    setState(() {
-                                      _suggestedWords[index]['selected'] = val == true ? 'true' : 'false';
-                                    });
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _topicController,
+                    decoration: const InputDecoration(
+                      labelText: 'Enter a topic (e.g. food, daily routine, verbs)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      icon: const Icon(Icons.auto_awesome),
+                      label: _isLoading ? const Text('Generating...') : const Text('Generate Words'),
+                      onPressed: _isLoading ? null : _generateWords,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                       ),
-                  ],
-                ),
-              if (_suggestedWords.isNotEmpty)
-                Row(
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  if (_isLoading)
+                    const Center(child: CircularProgressIndicator())
+                  else if (_suggestedWords.isEmpty)
+                    Center(
+                      child: Text(
+                        'AI-suggested words will appear here.',
+                        style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
+                      ),
+                    )
+                  else
+                    Column(
+                      children: [
+                        for (int index = 0; index < _suggestedWords.length; index++)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            child: Card(
+                              elevation: 1,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(
+                                  color: Colors.grey.shade200,
+                                  width: 1,
+                                ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(16.0),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _suggestedWords[index]['word'] ?? '',
+                                            style: const TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            _suggestedWords[index]['translation'] ?? '',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              color: Colors.grey.shade700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Checkbox(
+                                      value: _suggestedWords[index]['selected'] == 'true',
+                                      onChanged: (val) {
+                                        setState(() {
+                                          _suggestedWords[index]['selected'] = val == true ? 'true' : 'false';
+                                        });
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  const SizedBox(height: 80), // Add space for floating buttons
+                ],
+              ),
+            ),
+          ),
+          if (_suggestedWords.isNotEmpty)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                color: Colors.white.withOpacity(0.95),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    ElevatedButton(
-                      onPressed: _isLoading ? null : _generateWords,
-                      child: const Text('Generate More'),
-                    ),
-                    ElevatedButton(
-                      onPressed: _isLoading ? null : _saveListDialog,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
-                        foregroundColor: Colors.white,
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _isLoading ? null : _generateWords,
+                        child: const Text('Generate More'),
                       ),
-                      child: const Text('Save List'),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _isLoading ? null : _saveListDialog,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green,
+                          foregroundColor: Colors.white,
+                        ),
+                        child: const Text('Save List'),
+                      ),
                     ),
                   ],
                 ),
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
       ),
     );
   }

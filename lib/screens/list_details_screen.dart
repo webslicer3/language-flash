@@ -32,13 +32,13 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   late Stream<QuerySnapshot<Map<String, dynamic>>> _wordsStream;
   final _formKey = GlobalKey();
 
-  // For editing the list title
+  // For editing the list title and words
   bool _isEditingTitle = false;
+  bool _isEditingWords = false;
   late String _listTitle;
   final TextEditingController _titleController = TextEditingController();
   bool _isUpdatingTitle = false;
 
-  bool _isEditMode = false;
   final Map<String, TextEditingController> _controllers = {};
   final Map<String, TextEditingController> _translationControllers = {};
   final Map<String, TextEditingController> _pastControllers = {};
@@ -122,16 +122,42 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
     super.dispose();
   }
 
-  Future<void> _updateListTitle() async {
+  Future<bool> _updateListTitle() async {
     final newTitle = _titleController.text.trim();
     if (newTitle.isEmpty || newTitle == _listTitle) {
       setState(() => _isEditingTitle = false);
-      return;
+      return false;
     }
     setState(() => _isUpdatingTitle = true);
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw Exception('Not signed in');
+      
+      // Get the language of the current list
+      final listDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('vocabLists')
+          .doc(widget.listId)
+          .get();
+      final language = listDoc.data()?['language'];
+      // Check for duplicate name in the same language, excluding this list
+      final existing = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('vocabLists')
+          .where('language', isEqualTo: language)
+          .where('title', isEqualTo: newTitle)
+          .get();
+      if (existing.docs.any((doc) => doc.id != widget.listId)) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('A list with this name already exists for this language. Please choose a different name.')),
+          );
+        }
+        setState(() => _isUpdatingTitle = false);
+        return false;
+      }
       
       // Update only the title field in Firestore
       await FirebaseFirestore.instance
@@ -152,10 +178,12 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('List name updated')),
       );
+      return true;
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error updating name: $e')),
       );
+      return false;
     } finally {
       if (mounted) {
         setState(() => _isUpdatingTitle = false);
@@ -191,20 +219,99 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () {
+          onPressed: () async {
+            if (_isEditingTitle) {
+              await _updateListTitle();
+              setState(() => _isEditingTitle = false);
+            } else if (_isEditingWords) {
+              // Save all word edits (word, translation, participles)
+              final wordsSnapshot = await FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(FirebaseAuth.instance.currentUser?.uid)
+                  .collection('vocabLists')
+                  .doc(widget.listId)
+                  .collection('words')
+                  .get();
+              final batch = FirebaseFirestore.instance.batch();
+              int changedCount = 0;
+              for (var doc in wordsSnapshot.docs) {
+                final wordId = doc.id;
+                final wordData = doc.data() as Map<String, dynamic>;
+                bool changed = false;
+                String norm(String? s) => (s ?? '').trim();
+                // Only update if controllers exist for this word
+                if (!_controllers.containsKey(wordId) && !_translationControllers.containsKey(wordId) && !_pastControllers.containsKey(wordId) && !_presentControllers.containsKey(wordId) && !_futureControllers.containsKey(wordId)) {
+                  continue;
+                }
+                if (norm(_controllers[wordId]?.text) != norm(wordData['word'])) {
+                  batch.update(doc.reference, {'word': _controllers[wordId]?.text.trim() ?? ''});
+                  changed = true;
+                }
+                if (norm(_translationControllers[wordId]?.text) != norm(wordData['translation'])) {
+                  batch.update(doc.reference, {'translation': _translationControllers[wordId]?.text.trim() ?? ''});
+                  changed = true;
+                }
+                if ((wordData['isVerb'] ?? false)) {
+                  if (norm(_pastControllers[wordId]?.text) != norm(wordData['past'])) {
+                    batch.update(doc.reference, {'past': _pastControllers[wordId]?.text.trim() ?? ''});
+                    changed = true;
+                  }
+                  if (norm(_presentControllers[wordId]?.text) != norm(wordData['present'])) {
+                    batch.update(doc.reference, {'present': _presentControllers[wordId]?.text.trim() ?? ''});
+                    changed = true;
+                  }
+                  if (norm(_futureControllers[wordId]?.text) != norm(wordData['future'])) {
+                    batch.update(doc.reference, {'future': _futureControllers[wordId]?.text.trim() ?? ''});
+                    changed = true;
+                  }
+                }
+                if (changed) changedCount++;
+              }
+              await batch.commit();
+              setState(() {
+                _isEditingWords = false;
+                // Clear all controllers when exiting word edit mode
+                for (var controller in _controllers.values) {
+                  controller.dispose();
+                }
+                _controllers.clear();
+                for (var controller in _translationControllers.values) {
+                  controller.dispose();
+                }
+                _translationControllers.clear();
+                for (var controller in _pastControllers.values) {
+                  controller.dispose();
+                }
+                _pastControllers.clear();
+                for (var controller in _presentControllers.values) {
+                  controller.dispose();
+                }
+                _presentControllers.clear();
+                for (var controller in _futureControllers.values) {
+                  controller.dispose();
+                }
+                _futureControllers.clear();
+              });
+            }
             Navigator.of(context).popUntil((route) => route.isFirst);
           },
         ),
         centerTitle: true,
-        title: _isEditMode
+        title: _isEditingTitle
             ? SizedBox(
                 height: 40,
                 child: TextField(
                   controller: _titleController,
                   autofocus: true,
                   enabled: !_isUpdatingTitle,
-                  onSubmitted: (_) => _updateListTitle(),
-                  onEditingComplete: _updateListTitle,
+                  onSubmitted: (_) async {
+                    await _updateListTitle();
+                    setState(() => _isEditingTitle = false);
+                  },
+                  onEditingComplete: () async {
+                    await _updateListTitle();
+                    setState(() => _isEditingTitle = false);
+                  },
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white, fontSize: 24),
                   decoration: const InputDecoration(
@@ -220,96 +327,138 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
         actions: [
-          IconButton(
-            icon: Icon(_isEditMode ? Icons.check : Icons.edit, color: Colors.white),
-            tooltip: _isEditMode ? 'Save changes' : 'Edit list and words',
-            onPressed: () async {
-              if (_isEditMode) {
-                // Save list title if changed
-                if (_titleController.text.trim() != _listTitle) {
+          if (_isEditingTitle || _isEditingWords)
+            IconButton(
+              icon: const Icon(Icons.check, color: Colors.white),
+              tooltip: 'Save changes',
+              onPressed: () async {
+                if (_isEditingTitle) {
                   await _updateListTitle();
-                }
-                // Save all word edits (word, translation, participles)
-                final wordsSnapshot = await FirebaseFirestore.instance
-                    .collection('users')
-                    .doc(FirebaseAuth.instance.currentUser?.uid)
-                    .collection('vocabLists')
-                    .doc(widget.listId)
-                    .collection('words')
-                    .get();
-                final batch = FirebaseFirestore.instance.batch();
-                int changedCount = 0;
-                for (var doc in wordsSnapshot.docs) {
-                  final wordId = doc.id;
-                  final wordData = doc.data() as Map<String, dynamic>;
-                  bool changed = false;
-                  String norm(String? s) => (s ?? '').trim();
-                  if (norm(_controllers[wordId]?.text) != norm(wordData['word'])) {
-                    batch.update(doc.reference, {'word': _controllers[wordId]?.text.trim() ?? ''});
-                    changed = true;
-                  }
-                  if (norm(_translationControllers[wordId]?.text) != norm(wordData['translation'])) {
-                    batch.update(doc.reference, {'translation': _translationControllers[wordId]?.text.trim() ?? ''});
-                    changed = true;
-                  }
-                  if ((wordData['isVerb'] ?? false)) {
-                    if (norm(_pastControllers[wordId]?.text) != norm(wordData['past'])) {
-                      batch.update(doc.reference, {'past': _pastControllers[wordId]?.text.trim() ?? ''});
+                  setState(() => _isEditingTitle = false);
+                } else if (_isEditingWords) {
+                  // Save all word edits (word, translation, participles)
+                  final wordsSnapshot = await FirebaseFirestore.instance
+                      .collection('users')
+                      .doc(FirebaseAuth.instance.currentUser?.uid)
+                      .collection('vocabLists')
+                      .doc(widget.listId)
+                      .collection('words')
+                      .get();
+                  final batch = FirebaseFirestore.instance.batch();
+                  int changedCount = 0;
+                  for (var doc in wordsSnapshot.docs) {
+                    final wordId = doc.id;
+                    final wordData = doc.data() as Map<String, dynamic>;
+                    bool changed = false;
+                    String norm(String? s) => (s ?? '').trim();
+                    // Only update if controllers exist for this word
+                    if (!_controllers.containsKey(wordId) && !_translationControllers.containsKey(wordId) && !_pastControllers.containsKey(wordId) && !_presentControllers.containsKey(wordId) && !_futureControllers.containsKey(wordId)) {
+                      continue;
+                    }
+                    if (norm(_controllers[wordId]?.text) != norm(wordData['word'])) {
+                      batch.update(doc.reference, {'word': _controllers[wordId]?.text.trim() ?? ''});
                       changed = true;
                     }
-                    if (norm(_presentControllers[wordId]?.text) != norm(wordData['present'])) {
-                      batch.update(doc.reference, {'present': _presentControllers[wordId]?.text.trim() ?? ''});
+                    if (norm(_translationControllers[wordId]?.text) != norm(wordData['translation'])) {
+                      batch.update(doc.reference, {'translation': _translationControllers[wordId]?.text.trim() ?? ''});
                       changed = true;
                     }
-                    if (norm(_futureControllers[wordId]?.text) != norm(wordData['future'])) {
-                      batch.update(doc.reference, {'future': _futureControllers[wordId]?.text.trim() ?? ''});
-                      changed = true;
+                    if ((wordData['isVerb'] ?? false)) {
+                      if (norm(_pastControllers[wordId]?.text) != norm(wordData['past'])) {
+                        batch.update(doc.reference, {'past': _pastControllers[wordId]?.text.trim() ?? ''});
+                        changed = true;
+                      }
+                      if (norm(_presentControllers[wordId]?.text) != norm(wordData['present'])) {
+                        batch.update(doc.reference, {'present': _presentControllers[wordId]?.text.trim() ?? ''});
+                        changed = true;
+                      }
+                      if (norm(_futureControllers[wordId]?.text) != norm(wordData['future'])) {
+                        batch.update(doc.reference, {'future': _futureControllers[wordId]?.text.trim() ?? ''});
+                        changed = true;
+                      }
                     }
+                    if (changed) changedCount++;
                   }
-                  if (changed) changedCount++;
+                  await batch.commit();
+                  if (changedCount > 0 && mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('$changedCount word${changedCount == 1 ? '' : 's'} updated successfully!')),
+                    );
+                  }
+                  setState(() {
+                    _isEditingWords = false;
+                    // Clear all controllers when exiting word edit mode
+                    for (var controller in _controllers.values) {
+                      controller.dispose();
+                    }
+                    _controllers.clear();
+                    for (var controller in _translationControllers.values) {
+                      controller.dispose();
+                    }
+                    _translationControllers.clear();
+                    for (var controller in _pastControllers.values) {
+                      controller.dispose();
+                    }
+                    _pastControllers.clear();
+                    for (var controller in _presentControllers.values) {
+                      controller.dispose();
+                    }
+                    _presentControllers.clear();
+                    for (var controller in _futureControllers.values) {
+                      controller.dispose();
+                    }
+                    _futureControllers.clear();
+                  });
                 }
-                await batch.commit();
-                if (changedCount > 0 && mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('$changedCount word${changedCount == 1 ? '' : 's'} updated successfully!')),
-                  );
-                }
-              }
-              setState(() {
-                _isEditMode = !_isEditMode;
-                if (!_isEditMode) {
-                  // Clear all controllers when exiting edit mode
-                  for (var controller in _controllers.values) {
-                    controller.dispose();
-                  }
-                  _controllers.clear();
-                  for (var controller in _translationControllers.values) {
-                    controller.dispose();
-                  }
-                  _translationControllers.clear();
-                  for (var controller in _pastControllers.values) {
-                    controller.dispose();
-                  }
-                  _pastControllers.clear();
-                  for (var controller in _presentControllers.values) {
-                    controller.dispose();
-                  }
-                  _presentControllers.clear();
-                  for (var controller in _futureControllers.values) {
-                    controller.dispose();
-                  }
-                  _futureControllers.clear();
-                } else {
-                  _titleController.text = _listTitle;
-                }
-              });
-            },
-          ),
+              },
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.edit, color: Colors.white),
+              tooltip: 'Edit list',
+              onPressed: () {
+                showModalBottomSheet(
+                  context: context,
+                  builder: (context) {
+                    return SafeArea(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.title),
+                            title: const Text('Edit Title'),
+                            onTap: () {
+                              Navigator.pop(context);
+                              setState(() {
+                                _isEditingTitle = true;
+                                _isEditingWords = false;
+                                _titleController.text = _listTitle;
+                              });
+                            },
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.text_fields),
+                            title: const Text('Edit Words'),
+                            onTap: () {
+                              Navigator.pop(context);
+                              setState(() {
+                                _isEditingWords = true;
+                                _isEditingTitle = false;
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
             tooltip: 'Reset all word difficulties',
             onPressed: () async {
-              if (_isEditMode) {
+              if (_isEditingWords) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Please finish editing first')),
                 );
@@ -364,7 +513,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
           ),
           IconButton(
             onPressed: () {
-              if (_isEditMode) {
+              if (_isEditingWords) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Please finish editing first')),
                 );
@@ -448,7 +597,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     const SizedBox(width: 16),
                     FilledButton.icon(
                       onPressed: () {
-                        if (_isEditMode) {
+                        if (_isEditingWords) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(content: Text('Please finish editing first')),
                           );
@@ -553,7 +702,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                           final wordId = wordDoc.id;
 
                           // Initialize controllers if in edit mode
-                          if (_isEditMode) {
+                          if (_isEditingWords) {
                             _controllers[wordId] ??= TextEditingController(text: wordData['word'] ?? '');
                             _translationControllers[wordId] ??= TextEditingController(text: wordData['translation'] ?? '');
                             if (wordData['isVerb'] ?? false) {
@@ -645,7 +794,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                             },
                             child: Padding(
                               padding: const EdgeInsets.only(bottom: 8.0),
-                              child: _isEditMode
+                              child: _isEditingWords
                                 ? Card(
                                     child: Padding(
                                       padding: const EdgeInsets.all(16.0),
@@ -742,7 +891,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     children: [
                       FilledButton.icon(
                         onPressed: () {
-                          if (_isEditMode) {
+                          if (_isEditingWords) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('Please finish editing first')),
                             );
@@ -779,7 +928,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       const SizedBox(height: 12),
                       FilledButton.icon(
                         onPressed: () {
-                          if (_isEditMode) {
+                          if (_isEditingWords) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('Please finish editing first')),
                             );
