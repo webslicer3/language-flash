@@ -215,6 +215,14 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
           .collection('words')
           .doc(wordId)
           .update({'hardness': newHardness});
+      // --- Add/update activityDates for streak tracking ---
+      final now = DateTime.now();
+      final today = "${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
+      final userDoc = FirebaseFirestore.instance.collection('users').doc(userId);
+      await userDoc.set({
+        'activityDates': FieldValue.arrayUnion([today])
+      }, SetOptions(merge: true));
+      // --- End streak tracking update ---
       // Refresh words from Firestore for updated UI
       await _loadWords();
       setState(() {

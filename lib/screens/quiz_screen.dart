@@ -159,6 +159,17 @@ class _QuizScreenState extends State<QuizScreen> {
           .collection('words')
           .doc(currentWord.id)
           .update({'hardness': newHardness});
+      // --- Add/update activityDates for streak tracking ---
+      final now = DateTime.now();
+      final today = "${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
+      final userId = FirebaseAuth.instance.currentUser?.uid;
+      if (userId != null) {
+        final userDoc = FirebaseFirestore.instance.collection('users').doc(userId);
+        await userDoc.set({
+          'activityDates': FieldValue.arrayUnion([today])
+        }, SetOptions(merge: true));
+      }
+      // --- End streak tracking update ---
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

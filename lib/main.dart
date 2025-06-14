@@ -8,6 +8,7 @@ import 'screens/home_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/list_builder_screen.dart';
+import 'screens/dashboard_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,6 +72,7 @@ class _MainScreenState extends State<MainScreen> {
   int _selectedIndex = 0;
 
   final List<Widget> _screens = [
+    const DashboardScreen(),
     const HomeScreen(),
     const ListBuilderScreen(),
     const SettingsScreen(),
@@ -86,6 +88,10 @@ class _MainScreenState extends State<MainScreen> {
           setState(() => _selectedIndex = index);
         },
         destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.dashboard),
+            label: 'Dashboard',
+          ),
           NavigationDestination(
             icon: Icon(Icons.list),
             label: 'Lists',
