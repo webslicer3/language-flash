@@ -36,20 +36,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _isLoading = false;
     });
 
-    // Fetch latest streak data and daily practice count from Firestore
+    // Fetch latest streak data from Firestore
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       _streak = await _getStreak(user.uid);
-      final userDoc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-      final data = userDoc.data();
-      if (data != null && data['dailyPracticeCounts'] != null) {
-        final Map counts = data['dailyPracticeCounts'];
-        final now = DateTime.now();
-        final today = "${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
-        _wordsPractisedToday = counts[today]?.toInt() ?? 0;
-      } else {
-        _wordsPractisedToday = 0;
+      // Count all words with hardness < 10 across all lists
+      int count = 0;
+      final listsSnapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('vocabLists')
+          .get();
+      print('Found \\${listsSnapshot.docs.length} vocab lists');
+      for (var listDoc in listsSnapshot.docs) {
+        final wordsSnapshot = await listDoc.reference.collection('words').where('hardness', isLessThan: 10).get();
+        print('List "${listDoc['title']}" has \\${wordsSnapshot.size} words with hardness < 10');
+        count += wordsSnapshot.size;
       }
+      print('Total words with hardness < 10: \\${count}');
+      setState(() {
+        _wordsPractisedToday = count;
+      });
     }
 
     // Update cache with latest data
@@ -99,12 +106,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         text: TextSpan(
                           style: const TextStyle(fontSize: 16, color: Colors.black),
                           children: [
-                            const TextSpan(text: 'You have practised '),
+                            const TextSpan(text: 'You have mastered '),
                             TextSpan(
                               text: '$_wordsPractisedToday',
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black),
                             ),
-                            const TextSpan(text: ' words today!'),
+                            const TextSpan(text: ' words!'),
                           ],
                         ),
                         maxLines: 2,
@@ -126,7 +133,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('My Lists (Recent)', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Colors.black)),
+                        const Text('Your Recent Lists', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Colors.black)),
                         GestureDetector(
                           onTap: () {
                             Navigator.of(context).push(
@@ -239,43 +246,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _SectionCard(
-                    title: 'Friends',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        _FriendRow(emoji: '👩', name: 'Laura', detail: '10 words today'),
-                        SizedBox(height: 8),
-                        _FriendRow(emoji: '👦', name: 'Adam', detail: '3 days streak'),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _SectionCard(
-                    title: 'Suggested community lists',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        _CommunityListRow(flag: '🇬🇷', language: 'Greek', detail: 'Basic Phrases'),
-                        SizedBox(height: 8),
-                        _CommunityListRow(flag: '🇪🇸', language: 'Spanish', detail: 'At the airport'),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+            // Suggested community lists full width
+            _SectionCard(
+              title: 'Suggested community lists',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  _CommunityListRow(flag: '🇬🇷', language: 'Greek', detail: 'Basic Phrases'),
+                  SizedBox(height: 8),
+                  _CommunityListRow(flag: '🇪🇸', language: 'Spanish', detail: 'At the airport'),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
+            // Friends activity full width
             _SectionCard(
-              title: 'Community Lists',
-              child: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8.0),
-                child: Text('Coming soon...', style: TextStyle(fontSize: 16, color: Colors.black54)),
+              title: 'Friends',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  _FriendRow(emoji: '👩', name: 'Laura', detail: '10 words today'),
+                  SizedBox(height: 8),
+                  _FriendRow(emoji: '👦', name: 'Adam', detail: '3 days streak'),
+                ],
               ),
             ),
           ],
