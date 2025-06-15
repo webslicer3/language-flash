@@ -89,7 +89,7 @@ class _MainScreenState extends State<MainScreen> {
         },
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.dashboard),
+            icon: Icon(Icons.house),
             label: 'Dashboard',
           ),
           NavigationDestination(

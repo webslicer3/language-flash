@@ -166,8 +166,16 @@ class _QuizScreenState extends State<QuizScreen> {
       if (userId != null) {
         final userDoc = FirebaseFirestore.instance.collection('users').doc(userId);
         await userDoc.set({
-          'activityDates': FieldValue.arrayUnion([today])
+          'activityDates': FieldValue.arrayUnion([today]),
+          'dailyPracticeCounts.$today': FieldValue.increment(1),
         }, SetOptions(merge: true));
+        // Update lastAccessed for this list
+        await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userId)
+          .collection('vocabLists')
+          .doc(widget.listId)
+          .update({'lastAccessed': FieldValue.serverTimestamp()});
       }
       // --- End streak tracking update ---
     } catch (e) {

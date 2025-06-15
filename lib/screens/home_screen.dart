@@ -172,10 +172,6 @@ class _HomeScreenState extends State<HomeScreen> {
             _orderedLanguages = List<String>.from(firestoreOrder);
           }
 
-          // Debug prints
-          print('Loaded ${snapshot.data!.docs.length} vocab list docs');
-          print('Grouped by language: ${listsByLanguage.keys.toList()}');
-
           if (listsByLanguage.isEmpty) {
             return Center(
               child: Text(

@@ -220,8 +220,16 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
       final today = "${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
       final userDoc = FirebaseFirestore.instance.collection('users').doc(userId);
       await userDoc.set({
-        'activityDates': FieldValue.arrayUnion([today])
+        'activityDates': FieldValue.arrayUnion([today]),
+        'dailyPracticeCounts.$today': FieldValue.increment(1),
       }, SetOptions(merge: true));
+      // Update lastAccessed for this list
+      await FirebaseFirestore.instance
+        .collection('users')
+        .doc(userId)
+        .collection('vocabLists')
+        .doc(widget.listId)
+        .update({'lastAccessed': FieldValue.serverTimestamp()});
       // --- End streak tracking update ---
       // Refresh words from Firestore for updated UI
       await _loadWords();
