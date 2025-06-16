@@ -6,9 +6,9 @@ import 'dart:io';
 import 'firebase_options.dart';
 import 'screens/home_screen.dart';
 import 'screens/auth_screen.dart';
-import 'screens/settings_screen.dart';
 import 'screens/list_builder_screen.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/profile_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -75,7 +75,7 @@ class _MainScreenState extends State<MainScreen> {
     const DashboardScreen(),
     const HomeScreen(),
     const ListBuilderScreen(),
-    const SettingsScreen(),
+    ProfileScreen(),
   ];
 
   @override
@@ -101,8 +101,8 @@ class _MainScreenState extends State<MainScreen> {
             label: 'List Builder',
           ),
           NavigationDestination(
-            icon: Icon(Icons.settings),
-            label: 'Settings',
+            icon: Icon(Icons.person),
+            label: 'Profile',
           ),
         ],
       ),

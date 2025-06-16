@@ -24,6 +24,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _loadStreakData() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
     });
@@ -31,6 +32,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Load cached streak data
     final prefs = await SharedPreferences.getInstance();
     final cachedStreak = prefs.getInt('streak') ?? 0;
+    if (!mounted) return;
     setState(() {
       _streak = cachedStreak;
       _isLoading = false;
@@ -54,6 +56,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         count += wordsSnapshot.size;
       }
       print('Total words with hardness < 10: \\${count}');
+      if (!mounted) return;
       setState(() {
         _wordsPractisedToday = count;
       });
