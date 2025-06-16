@@ -138,15 +138,15 @@ class _QuizScreenState extends State<QuizScreen> {
 
     // Update hardness score based on answer
     final currentWord = _words[_currentIndex];
-    final currentHardness = (currentWord.data()['hardness'] ?? 10).toInt();
-    int newHardness;
+    final currentHardness = (currentWord.data()['hardness'] ?? 10).toDouble();
+    double newHardness;
     
     if (isCorrect) {
-      // If correct, increase hardness (like "good" in flashcard mode)
-      newHardness = (currentHardness + 1).clamp(1, 20);
+      // If correct, decrease hardness (like 'Easy' in flashcard mode)
+      newHardness = (currentHardness - 1.0).clamp(0, 20);
     } else {
-      // If incorrect, decrease hardness (like "hard" in flashcard mode)
-      newHardness = (currentHardness - 2).clamp(1, 20);
+      // If incorrect, increase hardness (like 'Hard' in flashcard mode)
+      newHardness = (currentHardness + 1.5).clamp(0, 20);
     }
 
     // Update the hardness in Firestore

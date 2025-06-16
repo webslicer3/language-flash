@@ -153,7 +153,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                   SizedBox(
-                    height: 80,
+                    height: 100,
                     child: StreamBuilder<QuerySnapshot>(
                       stream: FirebaseFirestore.instance
                           .collection('users')
@@ -195,10 +195,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               },
                               child: Container(
                                 width: 120,
-                                height: 70,
+                                height: 80,
+                                margin: const EdgeInsets.symmetric(vertical: 6),
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFECEDEF),
+                                  color: Colors.white,
                                   borderRadius: BorderRadius.circular(14),
                                   boxShadow: [
                                     BoxShadow(
