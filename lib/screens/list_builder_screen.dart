@@ -299,6 +299,16 @@ Example format:
       );
       return null;
     }
+    // Load user's default privacy
+    String privacy = 'private';
+    final userDoc = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .get();
+    if (userDoc.exists) {
+      privacy = (userDoc.data()?['defaultPrivacy'] ?? 'private').toString().toLowerCase();
+      if (privacy != 'public' && privacy != 'friends') privacy = 'private';
+    }
     // Check for duplicate list name in the same language
     final trimmedName = name.trim();
     final existing = await FirebaseFirestore.instance
@@ -353,6 +363,7 @@ Example format:
         'languageCode': supportedLanguages[language],
         'createdAt': FieldValue.serverTimestamp(),
         'position': position,
+        'privacy': privacy,
       });
 
       // 2. Add each word as a document in the words subcollection

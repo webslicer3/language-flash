@@ -17,6 +17,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isLoading = false;
   bool _showVerbOption = false;
   String? _selectedNativeLanguage;
+  String _loadedName = '';
+  String? _loadedNativeLanguage;
+  String _defaultPrivacy = 'Private';
 
   @override
   void initState() {
@@ -40,6 +43,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _usernameController.text = data['username'] ?? '';
         _selectedNativeLanguage = data['nativeLanguage'];
         _showVerbOption = data['showVerbOption'] ?? false;
+        _defaultPrivacy = (data['defaultPrivacy'] ?? 'Private').toString().capitalize();
+        _loadedName = data['name'] ?? '';
+        _loadedNativeLanguage = data['nativeLanguage'];
       });
     }
   }
@@ -219,6 +225,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 }
                                 return null;
                               },
+                              onChanged: (value) async {
+                                if (value.trim().isEmpty || value.trim() == _loadedName) return;
+                                final user = FirebaseAuth.instance.currentUser;
+                                if (user == null) return;
+                                await FirebaseFirestore.instance
+                                    .collection('users')
+                                    .doc(user.uid)
+                                    .update({'name': value.trim()});
+                                setState(() {
+                                  _loadedName = value.trim();
+                                });
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Display name saved')),
+                                  );
+                                }
+                              },
                             ),
                             const SizedBox(height: 16),
                             TextFormField(
@@ -263,33 +286,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 border: OutlineInputBorder(),
                               ),
                               items: supportedLanguages.keys.map((lang) => DropdownMenuItem(value: lang, child: Text(lang))).toList(),
-                              onChanged: (value) => setState(() => _selectedNativeLanguage = value),
+                              onChanged: (value) async {
+                                if (value == null || value == _loadedNativeLanguage) return;
+                                setState(() => _selectedNativeLanguage = value);
+                                final user = FirebaseAuth.instance.currentUser;
+                                if (user == null) return;
+                                await FirebaseFirestore.instance
+                                    .collection('users')
+                                    .doc(user.uid)
+                                    .update({'nativeLanguage': value});
+                                setState(() {
+                                  _loadedNativeLanguage = value;
+                                });
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Native language saved')),
+                                  );
+                                }
+                              },
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
                                   return 'Please select your native language';
                                 }
                                 return null;
                               },
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton.icon(
-                              onPressed: _isLoading ? null : _updateInfo,
-                              icon: _isLoading
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                      ),
-                                    )
-                                  : const Icon(Icons.save),
-                              label: const Text('Save Changes'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.blue,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                              ),
                             ),
                           ],
                         ),
@@ -469,8 +489,20 @@ class _SettingsPageState extends State<SettingsPage> {
                         const Text('Show Verb Option', style: TextStyle(fontSize: 16)),
                         Switch(
                           value: _showVerbOption,
-                          onChanged: (val) => setState(() => _showVerbOption = val),
-                          activeColor: Colors.blue,
+                          onChanged: (val) async {
+                            setState(() => _showVerbOption = val);
+                            final user = FirebaseAuth.instance.currentUser;
+                            if (user == null) return;
+                            await FirebaseFirestore.instance
+                                .collection('users')
+                                .doc(user.uid)
+                                .update({'showVerbOption': val});
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Verb option ${val ? 'enabled' : 'disabled'}')),
+                              );
+                            }
+                          },
                         ),
                       ],
                     ),
@@ -495,8 +527,22 @@ class _SettingsPageState extends State<SettingsPage> {
                       items: const [
                         DropdownMenuItem(value: 'Private', child: Text('Private')),
                         DropdownMenuItem(value: 'Public', child: Text('Public')),
+                        DropdownMenuItem(value: 'Friends', child: Text('Friends Only')),
                       ],
-                      onChanged: (val) => setState(() => _defaultPrivacy = val ?? 'Private'),
+                      onChanged: (val) async {
+                        setState(() => _defaultPrivacy = val ?? 'Private');
+                        final user = FirebaseAuth.instance.currentUser;
+                        if (user == null) return;
+                        await FirebaseFirestore.instance
+                            .collection('users')
+                            .doc(user.uid)
+                            .update({'defaultPrivacy': val ?? 'Private'});
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Default privacy saved')),
+                          );
+                        }
+                      },
                     ),
                   ],
                 ),

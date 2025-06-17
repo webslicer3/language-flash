@@ -15,6 +15,30 @@ class _CreateListModalState extends State<CreateListModal> {
   final _titleController = TextEditingController();
   String? _selectedLanguage;
   String? _errorMessage;
+  String _privacy = 'private';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDefaultPrivacy();
+  }
+
+  Future<void> _loadDefaultPrivacy() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final doc = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .get();
+    if (doc.exists) {
+      setState(() {
+        _privacy = (doc.data()?['defaultPrivacy'] ?? 'private').toString().toLowerCase();
+        if (_privacy == 'friends') _privacy = 'friends';
+        if (_privacy == 'public') _privacy = 'public';
+        if (_privacy == 'private') _privacy = 'private';
+      });
+    }
+  }
 
   Future<void> _createList() async {
     if (!_formKey.currentState!.validate() || _selectedLanguage == null) {
@@ -70,6 +94,7 @@ class _CreateListModalState extends State<CreateListModal> {
         'languageCode': supportedLanguages[_selectedLanguage],
         'createdAt': FieldValue.serverTimestamp(),
         'position': position,
+        'privacy': _privacy,
       });
 
       if (mounted) {

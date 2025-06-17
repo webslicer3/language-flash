@@ -38,6 +38,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   late String _listTitle;
   final TextEditingController _titleController = TextEditingController();
   bool _isUpdatingTitle = false;
+  String _privacy = 'private';
 
   final Map<String, TextEditingController> _controllers = {};
   final Map<String, TextEditingController> _translationControllers = {};
@@ -51,6 +52,23 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
     _wordsStream = _getFilteredQuery().snapshots();
     _listTitle = widget.listTitle;
     _titleController.text = _listTitle;
+    _loadListPrivacy();
+  }
+
+  Future<void> _loadListPrivacy() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final doc = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('vocabLists')
+        .doc(widget.listId)
+        .get();
+    if (doc.exists) {
+      setState(() {
+        _privacy = (doc.data()?['privacy'] ?? 'private') as String;
+      });
+    }
   }
 
   Query<Map<String, dynamic>> _getFilteredQuery() {
@@ -321,10 +339,24 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                   ),
                 ),
               )
-            : Text(
-                _listTitle,
-                style: const TextStyle(color: Colors.white, fontSize: 24),
-                overflow: TextOverflow.ellipsis,
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_privacy == 'public')
+                    const Icon(Icons.remove_red_eye, color: Colors.white, size: 24)
+                  else if (_privacy == 'friends')
+                    const Icon(Icons.people, color: Colors.white, size: 24)
+                  else
+                    const Icon(Icons.lock, color: Colors.white, size: 24),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      _listTitle,
+                      style: const TextStyle(color: Colors.white, fontSize: 24),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
         actions: [
           if (_isEditingTitle || _isEditingWords)
@@ -363,179 +395,175 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       batch.update(doc.reference, {'translation': _translationControllers[wordId]?.text.trim() ?? ''});
                       changed = true;
                     }
-                    if ((wordData['isVerb'] ?? false)) {
-                      if (norm(_pastControllers[wordId]?.text) != norm(wordData['past'])) {
-                        batch.update(doc.reference, {'past': _pastControllers[wordId]?.text.trim() ?? ''});
-                        changed = true;
-                      }
-                      if (norm(_presentControllers[wordId]?.text) != norm(wordData['present'])) {
-                        batch.update(doc.reference, {'present': _presentControllers[wordId]?.text.trim() ?? ''});
-                        changed = true;
-                      }
-                      if (norm(_futureControllers[wordId]?.text) != norm(wordData['future'])) {
-                        batch.update(doc.reference, {'future': _futureControllers[wordId]?.text.trim() ?? ''});
-                        changed = true;
-                      }
-                    }
-                    if (changed) changedCount++;
                   }
                   await batch.commit();
-                  if (changedCount > 0 && mounted) {
+                  if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('$changedCount word${changedCount == 1 ? '' : 's'} updated successfully!')),
+                      SnackBar(content: Text('Saved changes to $changedCount words')),
                     );
                   }
-                  setState(() {
-                    _isEditingWords = false;
-                    // Clear all controllers when exiting word edit mode
-                    for (var controller in _controllers.values) {
-                      controller.dispose();
-                    }
-                    _controllers.clear();
-                    for (var controller in _translationControllers.values) {
-                      controller.dispose();
-                    }
-                    _translationControllers.clear();
-                    for (var controller in _pastControllers.values) {
-                      controller.dispose();
-                    }
-                    _pastControllers.clear();
-                    for (var controller in _presentControllers.values) {
-                      controller.dispose();
-                    }
-                    _presentControllers.clear();
-                    for (var controller in _futureControllers.values) {
-                      controller.dispose();
-                    }
-                    _futureControllers.clear();
-                  });
+                  setState(() => _isEditingWords = false);
                 }
               },
             )
           else
-            IconButton(
-              icon: const Icon(Icons.edit, color: Colors.white),
-              tooltip: 'Edit list',
-              onPressed: () {
-                showModalBottomSheet(
-                  context: context,
-                  builder: (context) {
-                    return SafeArea(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ListTile(
-                            leading: const Icon(Icons.title),
-                            title: const Text('Edit Title'),
-                            onTap: () {
-                              Navigator.pop(context);
-                              setState(() {
-                                _isEditingTitle = true;
-                                _isEditingWords = false;
-                                _titleController.text = _listTitle;
-                              });
-                            },
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, color: Colors.white),
+              onSelected: (value) async {
+                if (value == 'change_privacy') {
+                  final newPrivacy = await showDialog<String>(
+                    context: context,
+                    builder: (context) => SimpleDialog(
+                      title: const Text('Change List Privacy'),
+                      children: [
+                        SimpleDialogOption(
+                          onPressed: () => Navigator.pop(context, 'private'),
+                          child: Row(
+                            children: const [
+                              Icon(Icons.lock),
+                              SizedBox(width: 8),
+                              Text('Private'),
+                            ],
                           ),
-                          ListTile(
-                            leading: const Icon(Icons.text_fields),
-                            title: const Text('Edit Words'),
-                            onTap: () {
-                              Navigator.pop(context);
-                              setState(() {
-                                _isEditingWords = true;
-                                _isEditingTitle = false;
-                              });
-                            },
+                        ),
+                        SimpleDialogOption(
+                          onPressed: () => Navigator.pop(context, 'friends'),
+                          child: Row(
+                            children: const [
+                              Icon(Icons.people),
+                              SizedBox(width: 8),
+                              Text('Friends Only'),
+                            ],
                           ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            tooltip: 'Reset all word difficulties',
-            onPressed: () async {
-              if (_isEditingWords) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Please finish editing first')),
-                );
-                return;
-              }
-              final confirmed = await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Reset All Difficulties?'),
-                  content: const Text('This will set all word hardness values to 10 (neutral). Are you sure?'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('Cancel'),
+                        ),
+                        SimpleDialogOption(
+                          onPressed: () => Navigator.pop(context, 'public'),
+                          child: Row(
+                            children: const [
+                              Icon(Icons.remove_red_eye),
+                              SizedBox(width: 8),
+                              Text('Public'),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(true),
-                      child: const Text('Reset', style: TextStyle(color: Colors.red)),
-                    ),
-                  ],
-                ),
-              );
-              if (confirmed == true) {
-                try {
-                  final userId = FirebaseAuth.instance.currentUser?.uid;
-                  final wordsSnapshot = await FirebaseFirestore.instance
-                      .collection('users')
-                      .doc(userId)
-                      .collection('vocabLists')
-                      .doc(widget.listId)
-                      .collection('words')
-                      .get();
-                  final batch = FirebaseFirestore.instance.batch();
-                  for (var doc in wordsSnapshot.docs) {
-                    batch.update(doc.reference, {'hardness': 10});
+                  );
+                  if (newPrivacy != null && newPrivacy != _privacy) {
+                    final user = FirebaseAuth.instance.currentUser;
+                    if (user != null) {
+                      await FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(user.uid)
+                          .collection('vocabLists')
+                          .doc(widget.listId)
+                          .update({'privacy': newPrivacy});
+                      setState(() {
+                        _privacy = newPrivacy;
+                      });
+                    }
                   }
-                  await batch.commit();
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('All word difficulties reset!')),
-                    );
-                  }
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Failed to reset: $e'), backgroundColor: Colors.red),
-                    );
-                  }
+                  return;
                 }
-              }
-            },
-          ),
-          IconButton(
-            onPressed: () {
-              if (_isEditingWords) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Please finish editing first')),
-                );
-                return;
-              }
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                builder: (context) => CSVUploadModal(
-                  listId: widget.listId,
-                  onComplete: () {
-                    Navigator.pop(context);
-                    setState(() {
-                      _wordsStream = _getFilteredQuery().snapshots();
-                    });
-                  },
+                if (value == 'edit_title') {
+                  setState(() {
+                    _isEditingTitle = true;
+                    _isEditingWords = false;
+                    _titleController.text = _listTitle;
+                  });
+                } else if (value == 'edit_words') {
+                  setState(() {
+                    _isEditingWords = true;
+                    _isEditingTitle = false;
+                  });
+                } else if (value == 'reset_hardness') {
+                  if (_isEditingWords) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Please finish editing first')),
+                    );
+                    return;
+                  }
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Reset All Difficulties?'),
+                      content: const Text('This will set all word hardness values to 10 (neutral). Are you sure?'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(true),
+                          child: const Text('Reset', style: TextStyle(color: Colors.red)),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed == true) {
+                    final wordsSnapshot = await FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(FirebaseAuth.instance.currentUser?.uid)
+                        .collection('vocabLists')
+                        .doc(widget.listId)
+                        .collection('words')
+                        .get();
+                    final batch = FirebaseFirestore.instance.batch();
+                    for (var doc in wordsSnapshot.docs) {
+                      batch.update(doc.reference, {'hardness': 10});
+                    }
+                    await batch.commit();
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('All word difficulties reset to neutral (10)')),
+                      );
+                    }
+                  }
+                } else if (value == 'upload_csv') {
+                  if (_isEditingWords) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Please finish editing first')),
+                    );
+                    return;
+                  }
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    builder: (context) => CSVUploadModal(
+                      listId: widget.listId,
+                      onComplete: () {
+                        Navigator.pop(context);
+                        setState(() {
+                          _wordsStream = _getFilteredQuery().snapshots();
+                        });
+                      },
+                    ),
+                  );
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'change_privacy',
+                  child: Text('Change Privacy'),
                 ),
-              );
-            },
-            icon: const Icon(Icons.upload_file, color: Colors.white),
-            tooltip: 'Import CSV',
-          ),
+                const PopupMenuItem(
+                  value: 'edit_title',
+                  child: Text('Edit Title'),
+                ),
+                const PopupMenuItem(
+                  value: 'edit_words',
+                  child: Text('Edit Words'),
+                ),
+                const PopupMenuItem(
+                  value: 'reset_hardness',
+                  child: Text('Reset All Word Difficulties'),
+                ),
+                const PopupMenuItem(
+                  value: 'upload_csv',
+                  child: Text('Import CSV'),
+                ),
+              ],
+            ),
         ],
         backgroundColor: Colors.blue,
       ),
