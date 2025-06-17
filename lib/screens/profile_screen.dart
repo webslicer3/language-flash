@@ -50,12 +50,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) return;
+
+      final newUsername = _usernameController.text.trim();
+      
+      // Check if username is already taken by another user
+      final existingUser = await FirebaseFirestore.instance
+          .collection('users')
+          .where('username', isEqualTo: newUsername)
+          .get();
+
+      if (existingUser.docs.isNotEmpty && existingUser.docs.first.id != user.uid) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This username is already taken. Please choose a different one.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        setState(() => _isLoading = false);
+        return;
+      }
+
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .update({
         'name': _nameController.text.trim(),
-        'username': _usernameController.text.trim(),
+        'username': newUsername,
         'nativeLanguage': _selectedNativeLanguage,
       });
       if (!mounted) return;
@@ -216,10 +237,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: const BorderSide(color: Colors.blue, width: 2),
                                 ),
+                                enabled: _usernameController.text.isEmpty,
                               ),
                               validator: (value) {
                                 if (value == null || value.trim().isEmpty) {
                                   return 'Please enter a username';
+                                }
+                                if (value.trim().length < 3) {
+                                  return 'Username must be at least 3 characters long';
+                                }
+                                if (value.trim().length > 25) {
+                                  return 'Username cannot be longer than 25 characters';
+                                }
+                                if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(value.trim())) {
+                                  return 'Username can only contain letters, numbers, and underscores';
                                 }
                                 return null;
                               },
