@@ -37,6 +37,7 @@ dependencies:
   firebase_core: ^3.13.0
   firebase_auth: ^5.5.2
   cloud_firestore: ^5.6.6
+  firebase_storage: ^12.4.7
   intl: ^0.20.2
   file_saver: ^0.2.14
   file_picker: ^10.1.2

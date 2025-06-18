@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import '../models/languages.dart';
@@ -23,7 +24,6 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
   String _loadedName = '';
   String? _loadedNativeLanguage;
   String _defaultPrivacy = 'Private';
-  File? _profileImage;
   String? _profileImageUrl;
   bool _isUploadingImage = false;
   String? _username;
@@ -109,7 +109,6 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
         print('Image selected: ${image.path}'); // Debug print
         
         setState(() {
-          _profileImage = File(image.path);
           _isUploadingImage = true;
         });
 
@@ -119,16 +118,31 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
             throw Exception('User not authenticated');
           }
 
-          // For now, we'll store the local file path
-          // In a real app, you'd upload to Firebase Storage and get a URL
+          // Upload image to Firebase Storage
+          final storageRef = FirebaseStorage.instance
+              .ref()
+              .child('profile_images')
+              .child('${user.uid}_${DateTime.now().millisecondsSinceEpoch}.jpg');
+
+          final file = File(image.path);
+          final uploadTask = storageRef.putFile(file);
+          
+          // Wait for upload to complete
+          final snapshot = await uploadTask;
+          
+          // Get the download URL
+          final downloadUrl = await snapshot.ref.getDownloadURL();
+          
+          // Update Firestore with the download URL
           await FirebaseFirestore.instance
               .collection('users')
               .doc(user.uid)
               .update({
-            'profileImageUrl': image.path, // In real app, this would be the Firebase Storage URL
+            'profileImageUrl': downloadUrl,
           });
 
           setState(() {
+            _profileImageUrl = downloadUrl;
             _isUploadingImage = false;
           });
 
@@ -208,10 +222,10 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                     CircleAvatar(
                       radius: 60,
                       backgroundColor: Colors.grey[300],
-                      backgroundImage: _profileImage != null 
-                          ? FileImage(_profileImage!) 
-                          : (_profileImageUrl != null ? FileImage(File(_profileImageUrl!)) : null),
-                      child: _profileImage == null && _profileImageUrl == null
+                      backgroundImage: _profileImageUrl != null && _profileImageUrl!.startsWith('http') 
+                          ? NetworkImage(_profileImageUrl!) as ImageProvider
+                          : null,
+                      child: _profileImageUrl == null
                           ? Text(
                               _loadedName.isNotEmpty 
                                   ? _loadedName[0].toUpperCase() 
@@ -679,7 +693,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                       leading: CircleAvatar(
                         backgroundColor: Colors.blue,
                         backgroundImage: friend.profileImageUrl != null 
-                            ? FileImage(File(friend.profileImageUrl!)) 
+                            ? NetworkImage(friend.profileImageUrl!) 
                             : null,
                         child: friend.profileImageUrl == null
                             ? Text(
