@@ -168,11 +168,10 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
           .where('title', isEqualTo: newTitle)
           .get();
       if (existing.docs.any((doc) => doc.id != widget.listId)) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('A list with this name already exists for this language. Please choose a different name.')),
-          );
-        }
+        if (!mounted) return false;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('A list with this name already exists for this language. Please choose a different name.')),
+        );
         setState(() => _isUpdatingTitle = false);
         return false;
       }
@@ -186,26 +185,26 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
           .update({'title': newTitle});
       
       // Update local state without affecting word controllers
-      if (mounted) {
-        setState(() {
-          _listTitle = newTitle;
-          _isEditingTitle = false;
-        });
-      }
+      if (!mounted) return false;
+      setState(() {
+        _listTitle = newTitle;
+        _isEditingTitle = false;
+      });
       
+      if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('List name updated')),
       );
       return true;
     } catch (e) {
+      if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error updating name: $e')),
       );
       return false;
     } finally {
-      if (mounted) {
-        setState(() => _isUpdatingTitle = false);
-      }
+      if (!mounted) return false;
+      setState(() => _isUpdatingTitle = false);
     }
   }
 
@@ -220,14 +219,13 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
           .doc(wordId)
           .update({field: value});
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update word: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update word: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -397,11 +395,10 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     }
                   }
                   await batch.commit();
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Saved changes to $changedCount words')),
-                    );
-                  }
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Saved changes to $changedCount words')),
+                  );
                   setState(() => _isEditingWords = false);
                 }
               },
@@ -478,6 +475,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                   });
                 } else if (value == 'reset_hardness') {
                   if (_isEditingWords) {
+                    if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Please finish editing first')),
                     );
@@ -513,14 +511,14 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       batch.update(doc.reference, {'hardness': 10});
                     }
                     await batch.commit();
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('All word difficulties reset to neutral (10)')),
-                      );
-                    }
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('All word difficulties reset to neutral (10)')),
+                    );
                   }
                 } else if (value == 'upload_csv') {
                   if (_isEditingWords) {
+                    if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Please finish editing first')),
                     );
@@ -626,6 +624,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     FilledButton.icon(
                       onPressed: () {
                         if (_isEditingWords) {
+                          if (!mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(content: Text('Please finish editing first')),
                           );
@@ -920,6 +919,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       FilledButton.icon(
                         onPressed: () {
                           if (_isEditingWords) {
+                            if (!mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('Please finish editing first')),
                             );
@@ -957,6 +957,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       FilledButton.icon(
                         onPressed: () {
                           if (_isEditingWords) {
+                            if (!mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('Please finish editing first')),
                             );

@@ -164,14 +164,13 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
         _isLoading = false;
       });
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error loading words: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error loading words: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -248,14 +247,13 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
         _isShowingFront = true;
       });
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update difficulty: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update difficulty: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 

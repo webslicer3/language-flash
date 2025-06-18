@@ -158,14 +158,13 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
         );
         debugPrint('FileSaver result: $result');
 
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Template downloaded successfully'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Template downloaded successfully'),
+            backgroundColor: Colors.green,
+          ),
+        );
       } on FlutterError catch (e) {
         debugPrint('Flutter error loading template: $e');
         throw 'Could not load template file: ${e.message}';
@@ -219,15 +218,14 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
       await batch.commit();
       debugPrint('Upload complete');
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Successfully added ${_previewData!.length} words'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        widget.onComplete();
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Successfully added ${_previewData!.length} words'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      widget.onComplete();
     } catch (e) {
       debugPrint('Error in import process: $e');
       if (mounted) {

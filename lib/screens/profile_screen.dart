@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:io';
 import '../models/languages.dart';
+import '../services/friend_service.dart';
+import '../models/friend_models.dart';
+import 'friend_search_screen.dart';
+import 'friend_requests_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -10,21 +16,30 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _usernameController = TextEditingController();
+class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProviderStateMixin {
   bool _isLoading = false;
   bool _showVerbOption = false;
   String? _selectedNativeLanguage;
   String _loadedName = '';
   String? _loadedNativeLanguage;
   String _defaultPrivacy = 'Private';
+  File? _profileImage;
+  String? _profileImageUrl;
+  bool _isUploadingImage = false;
+  String? _username;
+  late TabController _tabController;
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 3, vsync: this);
     _loadUserData();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadUserData() async {
@@ -39,127 +54,130 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (userDoc.exists) {
       final data = userDoc.data() as Map<String, dynamic>;
       setState(() {
-        _nameController.text = data['name'] ?? '';
-        _usernameController.text = data['username'] ?? '';
         _selectedNativeLanguage = data['nativeLanguage'];
         _showVerbOption = data['showVerbOption'] ?? false;
         _defaultPrivacy = (data['defaultPrivacy'] ?? 'Private').toString().capitalize();
         _loadedName = data['name'] ?? '';
         _loadedNativeLanguage = data['nativeLanguage'];
+        _profileImageUrl = data['profileImageUrl'];
+        _username = data['username'];
       });
     }
   }
 
-  Future<void> _updateInfo() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _isLoading = true);
+  Future<void> _pickImage() async {
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) return;
-
-      final newUsername = _usernameController.text.trim();
+      final ImagePicker picker = ImagePicker();
       
-      // Check if username is already taken by another user
-      final existingUser = await FirebaseFirestore.instance
-          .collection('users')
-          .where('username', isEqualTo: newUsername)
-          .get();
+      // Show a dialog to choose between camera and gallery
+      final ImageSource? source = await showDialog<ImageSource>(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: const Text('Choose Image Source'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.photo_library),
+                  title: const Text('Photo Library'),
+                  onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.camera_alt),
+                  title: const Text('Camera'),
+                  onTap: () => Navigator.of(context).pop(ImageSource.camera),
+                ),
+              ],
+            ),
+          );
+        },
+      );
 
-      if (existingUser.docs.isNotEmpty && existingUser.docs.first.id != user.uid) {
+      if (source == null) return; // User cancelled
+
+      print('Picking image from: $source'); // Debug print
+      
+      final XFile? image = await picker.pickImage(
+        source: source,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 80,
+      );
+
+      if (image != null) {
+        print('Image selected: ${image.path}'); // Debug print
+        
+        setState(() {
+          _profileImage = File(image.path);
+          _isUploadingImage = true;
+        });
+
+        try {
+          final user = FirebaseAuth.instance.currentUser;
+          if (user == null) {
+            throw Exception('User not authenticated');
+          }
+
+          // For now, we'll store the local file path
+          // In a real app, you'd upload to Firebase Storage and get a URL
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid)
+              .update({
+            'profileImageUrl': image.path, // In real app, this would be the Firebase Storage URL
+          });
+
+          setState(() {
+            _isUploadingImage = false;
+          });
+
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Profile picture updated successfully!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        } catch (e) {
+          print('Error updating profile picture: $e'); // Debug print
+          setState(() {
+            _isUploadingImage = false;
+          });
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error updating profile picture: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      } else {
+        print('No image selected'); // Debug print
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('This username is already taken. Please choose a different one.'),
-            backgroundColor: Colors.red,
+            content: Text('No image selected'),
+            backgroundColor: Colors.orange,
           ),
         );
-        setState(() => _isLoading = false);
-        return;
       }
-
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .update({
-        'name': _nameController.text.trim(),
-        'username': newUsername,
-        'nativeLanguage': _selectedNativeLanguage,
-      });
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Info updated')),
-      );
     } catch (e) {
+      print('Error in image picker: $e'); // Debug print
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error updating info: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
-  }
-
-  Future<void> _updateVerbOption(bool value) async {
-    try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) return;
-
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .update({
-        'showVerbOption': value,
-      });
-
-      setState(() => _showVerbOption = value);
-      print('Verb option updated to: $value'); // Debug print
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Verb option ${value ? 'enabled' : 'disabled'}'),
-        ),
-      );
-    } catch (e) {
-      if (mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error updating verb option: $e'),
+          content: Text('Error accessing image picker: $e'),
           backgroundColor: Colors.red,
         ),
       );
     }
-  }
-
-  Future<void> _signOut() async {
-    try {
-      await FirebaseAuth.instance.signOut();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error signing out: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _usernameController.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profile'),
@@ -177,210 +195,761 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: Column(
+        children: [
+          // Profile Picture and Username Section
+          Container(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              children: [
+                // Profile Picture
+                Stack(
                   children: [
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Info',
-                              style: TextStyle(
-                                fontSize: 18,
+                    CircleAvatar(
+                      radius: 60,
+                      backgroundColor: Colors.grey[300],
+                      backgroundImage: _profileImage != null 
+                          ? FileImage(_profileImage!) 
+                          : (_profileImageUrl != null ? FileImage(File(_profileImageUrl!)) : null),
+                      child: _profileImage == null && _profileImageUrl == null
+                          ? Text(
+                              _loadedName.isNotEmpty 
+                                  ? _loadedName[0].toUpperCase() 
+                                  : '?',
+                              style: const TextStyle(
+                                fontSize: 40,
                                 fontWeight: FontWeight.bold,
+                                color: Colors.grey,
                               ),
+                            )
+                          : null,
+                    ),
+                    if (_isUploadingImage)
+                      Positioned.fill(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.5),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Center(
+                            child: CircularProgressIndicator(
+                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                             ),
-                            const SizedBox(height: 16),
-                            TextFormField(
-                              controller: _nameController,
-                              decoration: InputDecoration(
-                                labelText: 'Display Name',
-                                prefixIcon: const Icon(Icons.person_outline),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(color: Colors.grey.shade300),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Colors.blue, width: 2),
-                                ),
-                              ),
-                              validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return 'Please enter a display name';
-                                }
-                                return null;
-                              },
-                              onChanged: (value) async {
-                                if (value.trim().isEmpty || value.trim() == _loadedName) return;
-                                final user = FirebaseAuth.instance.currentUser;
-                                if (user == null) return;
-                                await FirebaseFirestore.instance
-                                    .collection('users')
-                                    .doc(user.uid)
-                                    .update({'name': value.trim()});
-                                setState(() {
-                                  _loadedName = value.trim();
-                                });
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Display name saved')),
-                                  );
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            TextFormField(
-                              controller: _usernameController,
-                              decoration: InputDecoration(
-                                labelText: 'Username',
-                                prefixIcon: const Icon(Icons.alternate_email),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(color: Colors.grey.shade300),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Colors.blue, width: 2),
-                                ),
-                                enabled: _usernameController.text.isEmpty,
-                              ),
-                              validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return 'Please enter a username';
-                                }
-                                if (value.trim().length < 3) {
-                                  return 'Username must be at least 3 characters long';
-                                }
-                                if (value.trim().length > 25) {
-                                  return 'Username cannot be longer than 25 characters';
-                                }
-                                if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(value.trim())) {
-                                  return 'Username can only contain letters, numbers, and underscores';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            DropdownButtonFormField<String>(
-                              value: _selectedNativeLanguage,
-                              decoration: const InputDecoration(
-                                labelText: 'Native Language',
-                                border: OutlineInputBorder(),
-                              ),
-                              items: supportedLanguages.keys.map((lang) => DropdownMenuItem(value: lang, child: Text(lang))).toList(),
-                              onChanged: (value) async {
-                                if (value == null || value == _loadedNativeLanguage) return;
-                                setState(() => _selectedNativeLanguage = value);
-                                final user = FirebaseAuth.instance.currentUser;
-                                if (user == null) return;
-                                await FirebaseFirestore.instance
-                                    .collection('users')
-                                    .doc(user.uid)
-                                    .update({'nativeLanguage': value});
-                                setState(() {
-                                  _loadedNativeLanguage = value;
-                                });
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Native language saved')),
-                                  );
-                                }
-                              },
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return 'Please select your native language';
-                                }
-                                return null;
-                              },
-                            ),
-                          ],
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.blue,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                        ),
+                        child: IconButton(
+                          icon: const Icon(
+                            Icons.camera_alt,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          onPressed: _isUploadingImage ? null : _pickImage,
                         ),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                const SizedBox(height: 16),
+                // Username
+                if (_username != null)
+                  Text(
+                    '@$_username',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.grey,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          // Tabs
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.grey.withOpacity(0.2),
+                  spreadRadius: 1,
+                  blurRadius: 3,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
+            child: StreamBuilder<int>(
+              stream: FriendService.getPendingRequestCount(),
+              builder: (context, snapshot) {
+                final pendingCount = snapshot.data ?? 0;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 0),
+                  child: TabBar(
+                    controller: _tabController,
+                    labelColor: Colors.blue,
+                    unselectedLabelColor: Colors.grey,
+                    indicatorColor: Colors.blue,
+                    tabs: [
+                      const Tab(child: Text('Stats', style: TextStyle(fontSize: 14))),
+                      const Tab(child: Text('Friends', style: TextStyle(fontSize: 14))),
+                      Tab(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('Requests', style: TextStyle(fontSize: 14)),
+                            if (pendingCount > 0) ...[
+                              const SizedBox(width: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: Colors.red,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '$pendingCount',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          // Tab Content
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildStatsTab(),
+                _buildFriendsTab(),
+                _buildFriendRequestsTab(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsTab() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Friends', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  IconButton(
-                    icon: const Icon(Icons.add),
-                    tooltip: 'Add Friend',
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (context) => FriendSearchScreen()),
+                  const Text(
+                    'Learning Statistics',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+                  StreamBuilder<DocumentSnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(FirebaseAuth.instance.currentUser?.uid)
+                        .snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return const Text('Error loading stats');
+                      }
+                      
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      
+                      final userData = snapshot.data?.data() as Map<String, dynamic>?;
+                      final dailyStreak = (userData?['dailyStreak'] ?? 0) as int;
+                      final activityDates = List<String>.from(userData?['activityDates'] ?? []);
+                      
+                      return Column(
+                        children: [
+                          _buildStatRow('Current Streak', '$dailyStreak days'),
+                          _buildStatRow('Total Active Days', '${activityDates.length}'),
+                        ],
                       );
                     },
                   ),
                 ],
               ),
-              SizedBox(
-                height: 300,
-                child: StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('users')
-                      .doc(user?.uid)
-                      .collection('friends')
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    if (snapshot.hasError) {
-                      return const Text('Error loading friends');
-                    }
-                    if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                      return const Text('No friends yet');
-                    }
-                    final docs = snapshot.data!.docs;
-                    return ListView.separated(
-                      itemCount: docs.length,
-                      separatorBuilder: (context, i) => const Divider(),
-                      itemBuilder: (context, i) {
-                        final data = docs[i].data() as Map<String, dynamic>;
-                        final friendName = data['name'] ?? docs[i].id;
-                        return ListTile(
-                          leading: const Icon(Icons.person),
-                          title: Text(friendName),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Vocabulary Lists',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+                  StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(FirebaseAuth.instance.currentUser?.uid)
+                        .collection('vocabLists')
+                        .snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return const Text('Error loading lists');
+                      }
+                      
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      
+                      final lists = snapshot.data?.docs ?? [];
+                      int totalWords = 0;
+                      int totalReviews = 0;
+                      
+                      return Column(
+                        children: [
+                          _buildStatRow('Lists Created', '${lists.length}'),
+                          FutureBuilder<List<int>>(
+                            future: _getTotalWordsAndReviews(lists),
+                            builder: (context, wordsSnapshot) {
+                              if (wordsSnapshot.connectionState == ConnectionState.waiting) {
+                                return const Center(child: CircularProgressIndicator());
+                              }
+                              
+                              final wordsData = wordsSnapshot.data ?? [0, 0];
+                              totalWords = wordsData[0];
+                              totalReviews = wordsData[1];
+                              
+                              return Column(
+                                children: [
+                                  _buildStatRow('Total Words', '$totalWords'),
+                                  _buildStatRow('Total Reviews', '$totalReviews'),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Recent Activity',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+                  StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(FirebaseAuth.instance.currentUser?.uid)
+                        .collection('vocabLists')
+                        .orderBy('lastAccessed', descending: true)
+                        .limit(5)
+                        .snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return const Text('Error loading activity');
+                      }
+                      
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      
+                      final lists = snapshot.data?.docs ?? [];
+                      
+                      if (lists.isEmpty) {
+                        return const Center(
+                          child: Column(
+                            children: [
+                              Icon(Icons.timeline, size: 64, color: Colors.grey),
+                              SizedBox(height: 16),
+                              Text(
+                                'No recent activity',
+                                style: TextStyle(fontSize: 16, color: Colors.grey),
+                              ),
+                            ],
+                          ),
                         );
-                      },
-                    );
-                  },
-                ),
+                      }
+                      
+                      return Column(
+                        children: lists.map((list) {
+                          final data = list.data() as Map<String, dynamic>;
+                          final title = data['title'] ?? 'Unknown List';
+                          final language = data['language'] ?? 'Unknown';
+                          final lastAccessed = data['lastAccessed'] as Timestamp?;
+                          
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4.0),
+                            child: Row(
+                              children: [
+                                Icon(Icons.list, color: Colors.blue, size: 20),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        title,
+                                        style: const TextStyle(fontWeight: FontWeight.w500),
+                                      ),
+                                      Text(
+                                        language,
+                                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (lastAccessed != null)
+                                  Text(
+                                    _formatTimeAgo(lastAccessed.toDate()),
+                                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                  ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<List<int>> _getTotalWordsAndReviews(List<QueryDocumentSnapshot> lists) async {
+    int totalWords = 0;
+    int totalReviews = 0;
+    
+    for (final list in lists) {
+      try {
+        // Get words count
+        final wordsSnapshot = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(FirebaseAuth.instance.currentUser?.uid)
+            .collection('vocabLists')
+            .doc(list.id)
+            .collection('words')
+            .get();
+        
+        totalWords += wordsSnapshot.docs.length;
+        
+        // Get total reviews from list data
+        final listData = list.data() as Map<String, dynamic>;
+        totalReviews += (listData['totalReviews'] ?? 0) as int;
+      } catch (e) {
+        print('Error getting words for list ${list.id}: $e');
+      }
+    }
+    
+    return [totalWords, totalReviews];
+  }
+
+  Widget _buildStatRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 16),
+          ),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Colors.blue,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFriendsTab() {
+    return Column(
+      children: [
+        // Friends Header
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Friends',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.add),
+                    tooltip: 'Add Friend',
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (context) => const FriendSearchScreen()),
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),
         ),
-      ),
+        // Friends List
+        Expanded(
+          child: StreamBuilder<List<Friend>>(
+            stream: FriendService.getFriends(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Center(child: Text('Error loading friends'));
+              }
+              
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              
+              final friends = snapshot.data ?? [];
+              
+              if (friends.isEmpty) {
+                return const Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.people_outline, size: 64, color: Colors.grey),
+                      SizedBox(height: 16),
+                      Text(
+                        'No friends yet',
+                        style: TextStyle(fontSize: 16, color: Colors.grey),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'Search for friends to get started!',
+                        style: TextStyle(fontSize: 14, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              
+              return ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                itemCount: friends.length,
+                itemBuilder: (context, index) {
+                  final friend = friends[index];
+                  return Card(
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: Colors.blue,
+                        backgroundImage: friend.profileImageUrl != null 
+                            ? FileImage(File(friend.profileImageUrl!)) 
+                            : null,
+                        child: friend.profileImageUrl == null
+                            ? Text(
+                                friend.name.isNotEmpty ? friend.name[0].toUpperCase() : '?',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              )
+                            : null,
+                      ),
+                      title: Text(friend.name),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('@${friend.username}'),
+                          if (friend.nativeLanguage != null || friend.learningLanguage != null)
+                            Text(
+                              '${friend.nativeLanguage ?? 'Unknown'} → ${friend.learningLanguage ?? 'Unknown'}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                        ],
+                      ),
+                      trailing: PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert),
+                        onSelected: (value) async {
+                          if (value == 'remove') {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (context) => AlertDialog(
+                                title: const Text('Remove Friend'),
+                                content: Text('Are you sure you want to remove ${friend.name} from your friends?'),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(context, false),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(context, true),
+                                    style: TextButton.styleFrom(foregroundColor: Colors.red),
+                                    child: const Text('Remove'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            
+                            if (confirmed == true) {
+                              final success = await FriendService.removeFriend(friend.friendId);
+                              if (!mounted) return;
+                              if (success) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Removed ${friend.name} from friends'),
+                                    backgroundColor: Colors.orange,
+                                  ),
+                                );
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Failed to remove friend'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            }
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            value: 'remove',
+                            child: Row(
+                              children: [
+                                Icon(Icons.person_remove, color: Colors.red),
+                                SizedBox(width: 8),
+                                Text('Remove Friend'),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
-}
 
-// Dummy FriendSearchScreen for navigation (to be implemented)
-class FriendSearchScreen extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Find Friends')),
-      body: const Center(child: Text('Friend search coming soon...')),
+  Widget _buildFriendRequestsTab() {
+    return StreamBuilder<List<FriendRequest>>(
+      stream: FriendService.getIncomingRequests(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Text('Error: ${snapshot.error}'));
+        }
+
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final requests = snapshot.data ?? [];
+
+        if (requests.isEmpty) {
+          return const Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.inbox, size: 64, color: Colors.grey),
+                SizedBox(height: 16),
+                Text(
+                  'No incoming friend requests',
+                  style: TextStyle(fontSize: 16, color: Colors.grey),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(16.0),
+          itemCount: requests.length,
+          itemBuilder: (context, index) {
+            final request = requests[index];
+            return Card(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 0),
+                child: ListTile(
+                  leading: FutureBuilder<DocumentSnapshot>(
+                    future: FirebaseFirestore.instance.collection('users').doc(request.fromUserId).get(),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const CircleAvatar(
+                          backgroundColor: Colors.blue,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        );
+                      }
+                      final data = snapshot.data?.data() as Map<String, dynamic>?;
+                      final profileImageUrl = data?['profileImageUrl'] as String?;
+                      return _buildProfileAvatar(
+                        profileImageUrl,
+                        request.fromName.isNotEmpty ? request.fromName[0].toUpperCase() : '?',
+                      );
+                    },
+                  ),
+                  title: Text(request.fromName),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('@${request.fromUsername}'),
+                      Text(
+                        'Sent ${_formatTimeAgo(request.createdAt)}',
+                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.check_circle, color: Colors.green, size: 22),
+                        tooltip: 'Accept',
+                        onPressed: () => _acceptRequest(request),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.cancel, color: Colors.red, size: 22),
+                        tooltip: 'Decline',
+                        onPressed: () => _declineRequest(request),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
+  }
+
+  Future<void> _acceptRequest(FriendRequest request) async {
+    final success = await FriendService.acceptFriendRequest(request.id);
+    if (!mounted) return;
+    if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('You are now friends with ${request.fromName}!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Failed to accept friend request. Please try again.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _declineRequest(FriendRequest request) async {
+    final success = await FriendService.declineFriendRequest(request.id);
+    if (!mounted) return;
+    if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Declined friend request from ${request.fromName}'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Failed to decline friend request. Please try again.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  String _formatTimeAgo(DateTime dateTime) {
+    final now = DateTime.now();
+    final difference = now.difference(dateTime);
+
+    if (difference.inDays > 0) {
+      return '${difference.inDays} day${difference.inDays == 1 ? '' : 's'} ago';
+    } else if (difference.inHours > 0) {
+      return '${difference.inHours} hour${difference.inHours == 1 ? '' : 's'} ago';
+    } else if (difference.inMinutes > 0) {
+      return '${difference.inMinutes} minute${difference.inMinutes == 1 ? '' : 's'} ago';
+    } else {
+      return 'Just now';
+    }
+  }
+
+  Widget _buildProfileAvatar(String? imageUrl, String fallbackLetter) {
+    if (imageUrl == null || imageUrl.isEmpty) {
+      return CircleAvatar(
+        backgroundColor: Colors.blue,
+        child: Text(
+          fallbackLetter,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      );
+    } else if (imageUrl.startsWith('http')) {
+      return CircleAvatar(
+        backgroundColor: Colors.blue,
+        backgroundImage: NetworkImage(imageUrl),
+      );
+    } else if (imageUrl.startsWith('/')) {
+      return CircleAvatar(
+        backgroundColor: Colors.blue,
+        backgroundImage: FileImage(File(imageUrl)),
+      );
+    } else {
+      return CircleAvatar(
+        backgroundColor: Colors.blue,
+        child: Text(
+          fallbackLetter,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      );
+    }
   }
 }
 
@@ -395,6 +964,11 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _showVerbOption = false;
   String _defaultPrivacy = 'Private';
   bool _isLoading = false;
+  final _nameController = TextEditingController();
+  String? _selectedNativeLanguage;
+  String? _selectedLearningLanguage;
+  String _loadedName = '';
+  String _loadedUsername = '';
 
   @override
   void initState() {
@@ -414,50 +988,46 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() {
         _showVerbOption = data['showVerbOption'] ?? false;
         _defaultPrivacy = (data['defaultPrivacy'] ?? 'Private').toString().capitalize();
+        _nameController.text = data['name'] ?? '';
+        _selectedNativeLanguage = data['nativeLanguage'];
+        _selectedLearningLanguage = data['learningLanguage'];
+        _loadedName = data['name'] ?? '';
+        _loadedUsername = data['username'] ?? '';
       });
     }
   }
 
-  Future<void> _updateSettings() async {
-    setState(() => _isLoading = true);
+  // Helper to update a single field
+  Future<void> _updateUserField(String field, dynamic value) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) return;
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
-          .update({
-        'showVerbOption': _showVerbOption,
-        'defaultPrivacy': _defaultPrivacy,
-      });
+          .update({field: value});
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Settings updated')),
+        SnackBar(content: Text('Saved $field'), duration: const Duration(milliseconds: 800)),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error updating settings: $e'),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text('Error saving $field: $e'), backgroundColor: Colors.red),
       );
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
     }
   }
 
-  Future<void> _signOut() async {
+  Future<void> _logout() async {
     try {
       await FirebaseAuth.instance.signOut();
-      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error signing out: $e'),
+          content: Text('Error logging out: $e'),
           backgroundColor: Colors.red,
         ),
       );
@@ -472,10 +1042,10 @@ class _SettingsPageState extends State<SettingsPage> {
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Card(
               child: Padding(
@@ -483,28 +1053,90 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Show Verb Option', style: TextStyle(fontSize: 16)),
-                        Switch(
-                          value: _showVerbOption,
-                          onChanged: (val) async {
-                            setState(() => _showVerbOption = val);
-                            final user = FirebaseAuth.instance.currentUser;
-                            if (user == null) return;
-                            await FirebaseFirestore.instance
-                                .collection('users')
-                                .doc(user.uid)
-                                .update({'showVerbOption': val});
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Verb option ${val ? 'enabled' : 'disabled'}')),
-                              );
-                            }
-                          },
+                    const Text('Profile Settings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 16),
+                    Focus(
+                      onFocusChange: (hasFocus) {
+                        if (!hasFocus) {
+                          _updateUserField('name', _nameController.text.trim());
+                        }
+                      },
+                      child: TextFormField(
+                        controller: _nameController,
+                        decoration: const InputDecoration(
+                          labelText: 'Name',
+                          border: OutlineInputBorder(),
                         ),
-                      ],
+                        onFieldSubmitted: (_) => _updateUserField('name', _nameController.text.trim()),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Please enter your name';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      value: _selectedNativeLanguage,
+                      decoration: const InputDecoration(
+                        labelText: 'Native Language',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: supportedLanguages.keys.map((language) {
+                        return DropdownMenuItem(
+                          value: language,
+                          child: Text(language),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedNativeLanguage = value;
+                        });
+                        _updateUserField('nativeLanguage', value);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      value: _selectedLearningLanguage,
+                      decoration: const InputDecoration(
+                        labelText: 'Learning Language',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: supportedLanguages.keys.map((language) {
+                        return DropdownMenuItem(
+                          value: language,
+                          child: Text(language),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedLearningLanguage = value;
+                        });
+                        _updateUserField('learningLanguage', value);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Preferences', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 16),
+                    SwitchListTile(
+                      title: const Text('Show Verb Option'),
+                      subtitle: const Text('Display verb tense options when adding words'),
+                      value: _showVerbOption,
+                      onChanged: (value) async {
+                        setState(() => _showVerbOption = value);
+                        _updateUserField('showVerbOption', value);
+                      },
                     ),
                   ],
                 ),
@@ -531,17 +1163,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ],
                       onChanged: (val) async {
                         setState(() => _defaultPrivacy = val ?? 'Private');
-                        final user = FirebaseAuth.instance.currentUser;
-                        if (user == null) return;
-                        await FirebaseFirestore.instance
-                            .collection('users')
-                            .doc(user.uid)
-                            .update({'defaultPrivacy': val ?? 'Private'});
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Default privacy saved')),
-                          );
-                        }
+                        _updateUserField('defaultPrivacy', val ?? 'Private');
                       },
                     ),
                   ],
@@ -555,34 +1177,17 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ElevatedButton.icon(
-                      onPressed: _isLoading ? null : _updateSettings,
-                      icon: _isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                              ),
-                            )
-                          : const Icon(Icons.save),
-                      label: const Text('Save Settings'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      ),
-                    ),
+                    const Text('Account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: _signOut,
-                      icon: const Icon(Icons.logout),
-                      label: const Text('Sign Out'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _isLoading ? null : _logout,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red,
+                          foregroundColor: Colors.white,
+                        ),
+                        child: const Text('Logout'),
                       ),
                     ),
                   ],
@@ -596,6 +1201,8 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 }
 
-extension StringCasingExtension on String {
-  String capitalize() => isEmpty ? this : '${this[0].toUpperCase()}${substring(1).toLowerCase()}';
+extension StringExtension on String {
+  String capitalize() {
+    return "${this[0].toUpperCase()}${substring(1).toLowerCase()}";
+  }
 } 

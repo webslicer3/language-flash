@@ -102,14 +102,13 @@ class _QuizScreenState extends State<QuizScreen> {
 
       setState(() => _isLoading = false);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error loading words: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error loading words: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -179,14 +178,13 @@ class _QuizScreenState extends State<QuizScreen> {
       }
       // --- End streak tracking update ---
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error updating word difficulty: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error updating word difficulty: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
 
     setState(() {

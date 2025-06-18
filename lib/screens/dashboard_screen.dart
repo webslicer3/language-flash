@@ -4,6 +4,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'list_details_screen.dart';
 import 'home_screen.dart';
+import '../widgets/vocab_list_card.dart';
+import '../widgets/create_list_modal.dart';
+import '../widgets/friend_activity_widget.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -265,15 +268,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 16),
             // Friends activity full width
             _SectionCard(
-              title: 'Friends',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  _FriendRow(emoji: '👩', name: 'Laura', detail: '10 words today'),
-                  SizedBox(height: 8),
-                  _FriendRow(emoji: '👦', name: 'Adam', detail: '3 days streak'),
-                ],
-              ),
+              title: '',
+              child: FriendActivityWidget(),
             ),
           ],
         ),
@@ -436,30 +432,6 @@ class _SectionCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _FriendRow extends StatelessWidget {
-  final String emoji;
-  final String name;
-  final String detail;
-  const _FriendRow({required this.emoji, required this.name, required this.detail});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(emoji, style: const TextStyle(fontSize: 26)),
-        const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-            Text(detail, style: const TextStyle(fontSize: 14, color: Colors.black54)),
-          ],
-        ),
-      ],
     );
   }
 }

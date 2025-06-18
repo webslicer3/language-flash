@@ -127,6 +127,7 @@ Example format:
     } catch (e, stackTrace) {
       debugPrint('Error generating words: $e');
       debugPrint('Stack trace: $stackTrace');
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to generate words: $e')),
       );
@@ -294,6 +295,7 @@ Example format:
   Future<DocumentReference?> _saveList(String name, String language) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
+      if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('You must be logged in to save lists.')),
       );
@@ -319,6 +321,7 @@ Example format:
         .where('title', isEqualTo: trimmedName)
         .get();
     if (existing.docs.isNotEmpty) {
+      if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('A list with this name already exists for this language. Please choose a different name.')),
       );
@@ -332,6 +335,7 @@ Example format:
             })
         .toList();
     if (selectedWords.isEmpty) {
+      if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No words selected to save.')),
       );
@@ -376,6 +380,7 @@ Example format:
         });
       }
 
+      if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('List saved successfully!')),
       );
@@ -383,6 +388,7 @@ Example format:
       return listRef;
     } catch (e) {
       debugPrint('Error saving list: $e');
+      if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to save list: $e')),
       );

@@ -75,6 +75,7 @@ class _AuthFormState extends State<AuthForm> {
         final email = _emailController.text.trim();
         if (await _isEmailInUse(email)) {
           setState(() => _isLoading = false);
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('This email is already in use. Please use a different email.'),

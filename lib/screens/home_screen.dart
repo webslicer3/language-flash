@@ -121,11 +121,10 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       await batch.commit();
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error updating position: $e')),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error updating position: $e')),
+      );
     }
   }
 
@@ -277,18 +276,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                     .doc(doc.id),
                               );
                               await batch.commit();
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('List deleted successfully')),
-                                );
-                              }
+                              if (!mounted) return false;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('List deleted successfully')),
+                              );
                               return true;
                             } catch (e) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Error deleting list: $e')),
-                                );
-                              }
+                              if (!mounted) return false;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Error deleting list: $e')),
+                              );
                               return false;
                             }
                           }

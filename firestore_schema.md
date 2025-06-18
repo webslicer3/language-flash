@@ -11,9 +11,32 @@ This schema supports vocab lists, flashcards (including verbs with tense support
 | Field               | Type      | Description                            |
 |--------------------|-----------|----------------------------------------|
 | name               | string    | User's display name                    |
+| username           | string    | Unique username for friend requests    |
 | email              | string    | User's email address                   |
+| nativeLanguage     | string    | User's native language                 |
+| learningLanguage   | string    | Primary language being learned         |
+| profileImageUrl    | string    | URL to user's profile picture          |
 | createdAt          | timestamp | When the account was created          |
-| preferredLanguage  | string    | Optional: for UI localization         |
+| showVerbOption     | boolean   | User preference for verb display       |
+| defaultPrivacy     | string    | Default privacy for new lists         |
+| activityDates      | array     | Array of dates user was active         |
+| dailyPracticeCounts| map       | Daily practice counts for streaks      |
+
+---
+
+### 👥 friends (subcollection)
+
+**Path:** `users/{userId}/friends/{friendId}`
+
+| Field         | Type      | Description                             |
+|---------------|-----------|-----------------------------------------|
+| friendId      | string    | ID of the friend                        |
+| name          | string    | Friend's display name                   |
+| username      | string    | Friend's username                       |
+| nativeLanguage| string    | Friend's native language                |
+| learningLanguage| string   | Friend's learning language              |
+| addedAt       | timestamp | When friendship was established         |
+| lastActivity  | timestamp | Friend's last activity                  |
 
 ---
 
@@ -27,7 +50,10 @@ This schema supports vocab lists, flashcards (including verbs with tense support
 | language      | string    | e.g. "Greek"                            |
 | languageCode  | string    | e.g. "el" (ISO 639-1 code)              |
 | tags          | array     | Optional: ["Travel", "Beginner"]       |
+| privacy       | string    | "private", "friends", or "public"       |
 | createdAt     | timestamp | When the list was created              |
+| lastAccessed  | timestamp | When list was last accessed             |
+| totalReviews  | number    | Total number of reviews on this list    |
 
 ---
 
@@ -47,8 +73,26 @@ This schema supports vocab lists, flashcards (including verbs with tense support
 | present       | string    | Present tense (if verb)                 |
 | future        | string    | Future tense (if verb)                  |
 | gender        | string    | Optional (e.g., "m", "f", "n")          |
-| ease          | number    | Ease factor for spaced repetition (default: 2.5) |
+| hardness      | number    | Difficulty level (1-20)                 |
 | createdAt     | timestamp | When the word was added to the list     |
+
+---
+
+## 🤝 friendRequests (collection)
+
+**Document ID:** `{requestId}` (auto-generated)
+
+| Field         | Type      | Description                             |
+|---------------|-----------|-----------------------------------------|
+| fromUserId    | string    | ID of user sending request              |
+| fromUsername  | string    | Username of sender                      |
+| fromName      | string    | Display name of sender                  |
+| toUserId      | string    | ID of user receiving request            |
+| toUsername    | string    | Username of receiver                    |
+| toName        | string    | Display name of receiver                |
+| status        | string    | "pending", "accepted", "declined"       |
+| createdAt     | timestamp | When request was sent                   |
+| respondedAt   | timestamp | When request was accepted/declined      |
 
 ---
 
@@ -87,3 +131,19 @@ This schema supports vocab lists, flashcards (including verbs with tense support
 | dailyStreak             | number    | Current review streak                  |
 | lastReviewDate          | timestamp | Last date of review activity           |
 | wordsLearned            | number    | Number of words marked as learned      |
+
+---
+
+## 🔍 Indexes Required
+
+For optimal performance, create these composite indexes:
+
+1. **friendRequests collection:**
+   - `toUserId` + `status` + `createdAt` (descending)
+   - `fromUserId` + `status` + `createdAt` (descending)
+
+2. **users collection:**
+   - `username` (for unique username lookups)
+
+3. **vocabLists subcollection:**
+   - `privacy` + `language` + `createdAt` (for public/friends lists)
