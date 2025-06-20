@@ -7,6 +7,7 @@ import 'home_screen.dart';
 import '../widgets/vocab_list_card.dart';
 import '../widgets/create_list_modal.dart';
 import '../widgets/friend_activity_widget.dart';
+import 'package:languageflash/services/user_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -44,7 +45,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Fetch latest streak data from Firestore
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
-      _streak = await _getStreak(user.uid);
+      _streak = await UserService.getUserStreak(user.uid);
       // Count all words with hardness < 10 across all lists
       int count = 0;
       final listsSnapshot = await FirebaseFirestore.instance
@@ -92,7 +93,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Expanded(
                     flex: 1,
                     child: FutureBuilder<int>(
-                      future: _getStreak(user?.uid),
+                      future: UserService.getUserStreak(user?.uid),
                       builder: (context, snapshot) {
                         final streak = snapshot.data ?? 0;
                         return _StatCard(
@@ -306,33 +307,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  DateTime _stripTime(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+
   Future<int> _getStreak(String? uid) async {
     if (uid == null) return 0;
-    final userDoc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-    final data = userDoc.data();
-    if (data == null || data['activityDates'] == null) return 0;
-    final List<dynamic> dates = data['activityDates'];
-    if (dates.isEmpty) return 0;
-    // Convert to DateTime and sort ascending
-    final dateList = dates.map((d) => DateTime.parse(d)).toList()..sort();
-    int maxStreak = 1;
-    int currentStreak = 1;
-    for (int i = 1; i < dateList.length; i++) {
-      final prev = dateList[i - 1];
-      final curr = dateList[i];
-      if (curr.difference(prev).inDays == 1) {
-        currentStreak++;
-        if (currentStreak > maxStreak) {
-          maxStreak = currentStreak;
+    try {
+        final userDoc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+        final data = userDoc.data();
+        if (data == null || data['activityDates'] == null || data['activityDates'].isEmpty) {
+            return 0;
         }
-      } else if (curr.difference(prev).inDays == 0) {
-        // Same day, ignore
-        continue;
-      } else {
-        currentStreak = 1;
-      }
+
+        final dateList = Set<String>.from(data['activityDates'])
+            .map((d) => _stripTime(DateTime.parse(d)))
+            .toList()
+          ..sort();
+
+        if (dateList.isEmpty) return 0;
+
+        final today = _stripTime(DateTime.now());
+        final yesterday = today.subtract(const Duration(days: 1));
+        
+        var lastPracticeDay = dateList.last;
+
+        if (lastPracticeDay.isBefore(yesterday)) {
+            return 0;
+        }
+        
+        int streak = 1;
+        
+        for (int i = dateList.length - 2; i >= 0; i--) {
+            DateTime currentDayInLoop = dateList[i];
+            DateTime expectedPreviousDay = lastPracticeDay.subtract(const Duration(days: 1));
+
+            if (currentDayInLoop == expectedPreviousDay) {
+                streak++;
+                lastPracticeDay = currentDayInLoop;
+            } else {
+                break;
+            }
+        }
+        
+        return streak;
+    } catch (e) {
+        print('Error calculating streak: $e');
+        return 0;
     }
-    return maxStreak;
   }
 }
 

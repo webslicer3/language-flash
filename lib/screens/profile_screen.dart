@@ -9,6 +9,7 @@ import '../services/friend_service.dart';
 import '../models/friend_models.dart';
 import 'friend_search_screen.dart';
 import 'friend_requests_screen.dart';
+import '../services/user_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -395,12 +396,20 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                       }
                       
                       final userData = snapshot.data?.data() as Map<String, dynamic>?;
-                      final dailyStreak = (userData?['dailyStreak'] ?? 0) as int;
                       final activityDates = List<String>.from(userData?['activityDates'] ?? []);
                       
                       return Column(
                         children: [
-                          _buildStatRow('Current Streak', '$dailyStreak days'),
+                          FutureBuilder<int>(
+                            future: UserService.getUserStreak(FirebaseAuth.instance.currentUser?.uid),
+                            builder: (context, streakSnapshot) {
+                              if (streakSnapshot.connectionState == ConnectionState.waiting) {
+                                return _buildStatRow('Current Streak', 'Loading...');
+                              }
+                              final streak = streakSnapshot.data ?? 0;
+                              return _buildStatRow('Current Streak', '$streak days');
+                            },
+                          ),
                           _buildStatRow('Total Active Days', '${activityDates.length}'),
                         ],
                       );

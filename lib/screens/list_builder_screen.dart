@@ -70,7 +70,38 @@ class _ListBuilderScreenState extends State<ListBuilderScreen> {
       final excludeWordsString = excludeWords.isNotEmpty
           ? '\n\nPlease do not include any of the following words: ${excludeWords.join(", ")}'
           : '';
-      final prompt = '''You are a language learning assistant helping users build topic-specific vocabulary.
+
+      final bool isGeneratingMore = selectedWords.isNotEmpty;
+      String prompt;
+
+      if (isGeneratingMore) {
+        final existingWords = selectedWords.map((w) => w['word']).join(', ');
+        prompt = '''You are a language learning assistant helping users build topic-specific vocabulary lists.
+
+The list already contains the following words: $existingWords
+
+Your task is to generate a list of 30 commonly used and practical vocabulary words in the category of "${_topicController.text.trim()}" in ${_selectedLanguage!}.
+
+These words should follow on from the words already contained in the list.
+
+Each word should be:
+- Directly related to the topic (avoid generic or unrelated words).
+- Appropriate for learners at the beginner to intermediate level.
+- A single word or short common phrase (not full sentences).
+
+For each word, provide its English translation.
+
+If you are providing parts of verbs, provide the infinitive form, and make sure the english translation says "to eat" or "to go" or "i eat" or "i go" so it's clear what the word is.
+
+Respond with ONLY a valid JSON array of 30 objects. Each object must contain exactly two keys: "word" and "translation". Do not include any explanations, headers, or formatting outside of this JSON array.$excludeWordsString
+
+Example format:
+[
+  {"word": "bonjour", "translation": "hello"},
+  {"word": "au revoir", "translation": "goodbye"}
+]''';
+      } else {
+        prompt = '''You are a language learning assistant helping users build topic-specific vocabulary lists.
 
 Your task is to generate a list of 30 commonly used and practical vocabulary words in the category of "${_topicController.text.trim()}" in ${_selectedLanguage!}.
 
@@ -90,6 +121,7 @@ Example format:
   {"word": "bonjour", "translation": "hello"},
   {"word": "au revoir", "translation": "goodbye"}
 ]''';
+      }
 
       final response = await _openAIClient.createChatCompletion(
         request: CreateChatCompletionRequest(
@@ -481,41 +513,50 @@ Example format:
                                   width: 1,
                                 ),
                               ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(16.0),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            _suggestedWords[index]['word'] ?? '',
-                                            style: const TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.bold,
+                              child: InkWell(
+                                onTap: () {
+                                  setState(() {
+                                    final isSelected = _suggestedWords[index]['selected'] == 'true';
+                                    _suggestedWords[index]['selected'] = !isSelected ? 'true' : 'false';
+                                  });
+                                },
+                                borderRadius: BorderRadius.circular(12),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16.0),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              _suggestedWords[index]['word'] ?? '',
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            _suggestedWords[index]['translation'] ?? '',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              color: Colors.grey.shade700,
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              _suggestedWords[index]['translation'] ?? '',
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                color: Colors.grey.shade700,
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    Checkbox(
-                                      value: _suggestedWords[index]['selected'] == 'true',
-                                      onChanged: (val) {
-                                        setState(() {
-                                          _suggestedWords[index]['selected'] = val == true ? 'true' : 'false';
-                                        });
-                                      },
-                                    ),
-                                  ],
+                                      Checkbox(
+                                        value: _suggestedWords[index]['selected'] == 'true',
+                                        onChanged: (val) {
+                                          setState(() {
+                                            _suggestedWords[index]['selected'] = val == true ? 'true' : 'false';
+                                          });
+                                        },
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
