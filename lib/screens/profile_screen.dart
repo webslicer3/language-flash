@@ -119,6 +119,16 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
             throw Exception('User not authenticated');
           }
 
+          // If there's an old image, delete it from storage
+          if (_profileImageUrl != null && _profileImageUrl!.isNotEmpty) {
+            try {
+              await FirebaseStorage.instance.refFromURL(_profileImageUrl!).delete();
+            } catch (e) {
+              // It's okay if the old file doesn't exist, maybe it was already deleted.
+              print('Could not delete old profile picture: $e');
+            }
+          }
+
           // Upload image to Firebase Storage
           final storageRef = FirebaseStorage.instance
               .ref()
