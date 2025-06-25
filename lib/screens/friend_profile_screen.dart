@@ -310,7 +310,6 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
                         .snapshots(),
                     builder: (context, snapshot) {
                       if (snapshot.hasError) {
-                        print('[DEBUG] StreamBuilder error: \\${snapshot.error}');
                         return const Text('Error loading lists');
                       }
                       
@@ -321,12 +320,6 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
                       final lists = snapshot.data?.docs ?? [];
                       int totalWords = 0;
                       int totalReviews = 0;
-                      
-                      // Debugging: print out all fetched lists
-                      for (final list in lists) {
-                        final data = list.data() as Map<String, dynamic>;
-                        print('[DEBUG] Friend list loaded: id=${list.id}, title=${data['title']}, privacy=${data['privacy']}');
-                      }
                       
                       return Column(
                         children: [
@@ -373,7 +366,6 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          print('[DEBUG] StreamBuilder error: \\${snapshot.error}');
           return RefreshIndicator(
             onRefresh: _handleRefresh,
             child: SingleChildScrollView(
@@ -381,7 +373,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * 0.5,
                 child: Center(
-                  child: Text('Error loading lists. Pull to refresh.\n\n\\${snapshot.error}'),
+                  child: Text('Error loading lists. Pull to refresh.\n\n${snapshot.error}'),
                 ),
               ),
             ),
@@ -393,18 +385,12 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
         }
         
         final lists = snapshot.data?.docs ?? [];
-        // Debugging: print out all fetched lists
-        for (final list in lists) {
-          final data = list.data() as Map<String, dynamic>;
-          print('[DEBUG] Friend list loaded: id=${list.id}, title=${data['title']}, privacy=${data['privacy']}');
-        }
-        
         return RefreshIndicator(
           onRefresh: _handleRefresh,
           child: lists.isEmpty
               ? Stack(
                   children: [
-                    ListView(), // Ensures the pull-to-refresh is always available
+                    ListView(),
                     const Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -434,7 +420,6 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
                       final list = lists[index];
                       final data = list.data();
                       if (data is! Map<String, dynamic>) {
-                        print('[DEBUG] Skipping non-map document at index $index, id=${list.id}');
                         return ListTile(
                           title: Text('Invalid list data'),
                           subtitle: Text('Document is not a map'),
@@ -501,8 +486,6 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
                         ),
                       );
                     } catch (e, stack) {
-                      print('[DEBUG] Error rendering list at index $index: $e');
-                      print(stack);
                       return ListTile(
                         title: Text('Error loading this list'),
                         subtitle: Text(e.toString()),
@@ -529,7 +512,6 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
         // Get total reviews from list data
         totalReviews += (listData['totalReviews'] ?? 0) as int;
       } catch (e) {
-        print('Error getting data for list ${list.id}: $e');
         // If we can't get the data, skip this list
         continue;
       }

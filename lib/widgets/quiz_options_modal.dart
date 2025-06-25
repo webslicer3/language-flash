@@ -5,11 +5,13 @@ import '../models/enums.dart';
 class QuizOptionsModal extends StatefulWidget {
   final String listId;
   final String listTitle;
+  final String? userId;
 
   const QuizOptionsModal({
     super.key,
     required this.listId,
     required this.listTitle,
+    this.userId,
   });
 
   @override
@@ -181,6 +183,7 @@ class _QuizOptionsModalState extends State<QuizOptionsModal> {
                       orderMode: _orderMode,
                       displayMode: _displayMode,
                       quizMode: _quizMode,
+                      userId: widget.userId,
                     ),
                   ),
                 );

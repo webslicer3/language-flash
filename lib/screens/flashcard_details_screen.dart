@@ -6,11 +6,13 @@ import 'package:languageflash/screens/debrief_screen.dart';
 class FlashcardDetailsScreen extends StatefulWidget {
   final String listId;
   final String listTitle;
+  final String? userId;
 
   const FlashcardDetailsScreen({
     super.key,
     required this.listId,
     required this.listTitle,
+    this.userId,
   });
 
   @override
@@ -79,9 +81,10 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
 
   Future<void> _loadWords() async {
     try {
+      final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser!.uid;
       final snapshot = await FirebaseFirestore.instance
           .collection('users')
-          .doc(FirebaseAuth.instance.currentUser?.uid)
+          .doc(ownerId)
           .collection('vocabLists')
           .doc(widget.listId)
           .collection('words')
@@ -183,10 +186,8 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
     if (_words.isEmpty || _currentIndex >= _words.length) return;
     final wordDoc = _words[_currentIndex];
     final wordId = wordDoc.id;
-    // Add the word to reviewed set
     _reviewedWordIds.add(wordId);
-    
-    final userId = FirebaseAuth.instance.currentUser?.uid;
+    final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser!.uid;
     double oldHardness = 0;
     try {
       oldHardness = (wordDoc['hardness'] ?? 0).toDouble();
@@ -204,11 +205,10 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
       newHardness = (oldHardness + 1.5).clamp(0, 20);
       _hardCount++;
     }
-    // Update Firestore
     try {
       await FirebaseFirestore.instance
           .collection('users')
-          .doc(userId)
+          .doc(ownerId)
           .collection('vocabLists')
           .doc(widget.listId)
           .collection('words')
@@ -217,28 +217,23 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
       // --- Add/update activityDates for streak tracking ---
       final now = DateTime.now();
       final today = "${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
-      final userDoc = FirebaseFirestore.instance.collection('users').doc(userId);
+      final userDoc = FirebaseFirestore.instance.collection('users').doc(ownerId);
       await userDoc.set({
         'activityDates': FieldValue.arrayUnion([today]),
         'dailyPracticeCounts.$today': FieldValue.increment(1),
       }, SetOptions(merge: true));
-      // Update lastAccessed for this list
       await FirebaseFirestore.instance
         .collection('users')
-        .doc(userId)
+        .doc(ownerId)
         .collection('vocabLists')
         .doc(widget.listId)
         .update({'lastAccessed': FieldValue.serverTimestamp()});
-      // --- End streak tracking update ---
-      // Refresh words from Firestore for updated UI
       await _loadWords();
       setState(() {
         _reviewedCount++;
         if (difficulty != 'Hard') {
           _correctCount++;
         }
-        
-        // Find next card that's not the current one
         int nextIndex = (_currentIndex + 1) % _words.length;
         while (nextIndex != _currentIndex && _words[nextIndex].id == wordId) {
           nextIndex = (nextIndex + 1) % _words.length;
@@ -276,19 +271,15 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () async {
-            // Increment total reviews count
-            final userId = FirebaseAuth.instance.currentUser?.uid;
-            if (userId != null) {
-              await FirebaseFirestore.instance
-                  .collection('users')
-                  .doc(userId)
-                  .collection('vocabLists')
-                  .doc(widget.listId)
-                  .update({
-                'totalReviews': FieldValue.increment(1),
-              });
-            }
-            
+            final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser!.uid;
+            await FirebaseFirestore.instance
+                .collection('users')
+                .doc(ownerId)
+                .collection('vocabLists')
+                .doc(widget.listId)
+                .update({
+              'totalReviews': FieldValue.increment(1),
+            });
             if (mounted) {
               Navigator.pushReplacement(
                 context,

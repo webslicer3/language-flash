@@ -11,6 +11,7 @@ class QuizScreen extends StatefulWidget {
   final WordSortOption orderMode;
   final QuizDisplayMode displayMode;
   final QuizMode quizMode;
+  final String? userId;
 
   const QuizScreen({
     super.key,
@@ -19,6 +20,7 @@ class QuizScreen extends StatefulWidget {
     required this.orderMode,
     required this.displayMode,
     required this.quizMode,
+    this.userId,
   });
 
   @override
@@ -54,9 +56,10 @@ class _QuizScreenState extends State<QuizScreen> {
 
   Future<void> _loadWords() async {
     try {
+      final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser!.uid;
       final snapshot = await FirebaseFirestore.instance
           .collection('users')
-          .doc(FirebaseAuth.instance.currentUser?.uid)
+          .doc(ownerId)
           .collection('vocabLists')
           .doc(widget.listId)
           .collection('words')
@@ -134,49 +137,37 @@ class _QuizScreenState extends State<QuizScreen> {
     final userAnswer = _answerController.text.trim().toLowerCase();
     final correctAnswer = _currentAnswer.toLowerCase();
     final isCorrect = userAnswer == correctAnswer;
-
-    // Update hardness score based on answer
     final currentWord = _words[_currentIndex];
     final currentHardness = (currentWord.data()['hardness'] ?? 10).toDouble();
     double newHardness;
-    
     if (isCorrect) {
-      // If correct, decrease hardness (like 'Easy' in flashcard mode)
       newHardness = (currentHardness - 1.0).clamp(0, 20);
     } else {
-      // If incorrect, increase hardness (like 'Hard' in flashcard mode)
       newHardness = (currentHardness + 1.5).clamp(0, 20);
     }
-
-    // Update the hardness in Firestore
     try {
+      final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser!.uid;
       await FirebaseFirestore.instance
           .collection('users')
-          .doc(FirebaseAuth.instance.currentUser?.uid)
+          .doc(ownerId)
           .collection('vocabLists')
           .doc(widget.listId)
           .collection('words')
           .doc(currentWord.id)
           .update({'hardness': newHardness});
-      // --- Add/update activityDates for streak tracking ---
       final now = DateTime.now();
       final today = "${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
-      final userId = FirebaseAuth.instance.currentUser?.uid;
-      if (userId != null) {
-        final userDoc = FirebaseFirestore.instance.collection('users').doc(userId);
-        await userDoc.set({
-          'activityDates': FieldValue.arrayUnion([today]),
-          'dailyPracticeCounts.$today': FieldValue.increment(1),
-        }, SetOptions(merge: true));
-        // Update lastAccessed for this list
-        await FirebaseFirestore.instance
-          .collection('users')
-          .doc(userId)
-          .collection('vocabLists')
-          .doc(widget.listId)
-          .update({'lastAccessed': FieldValue.serverTimestamp()});
-      }
-      // --- End streak tracking update ---
+      final userDoc = FirebaseFirestore.instance.collection('users').doc(ownerId);
+      await userDoc.set({
+        'activityDates': FieldValue.arrayUnion([today]),
+        'dailyPracticeCounts.$today': FieldValue.increment(1),
+      }, SetOptions(merge: true));
+      await FirebaseFirestore.instance
+        .collection('users')
+        .doc(ownerId)
+        .collection('vocabLists')
+        .doc(widget.listId)
+        .update({'lastAccessed': FieldValue.serverTimestamp()});
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -186,17 +177,13 @@ class _QuizScreenState extends State<QuizScreen> {
         ),
       );
     }
-
     setState(() {
       _showingFeedback = true;
       _isCorrect = isCorrect;
       if (isCorrect) _correctCount++;
     });
-
-    // Move to next question after a delay
     Future.delayed(const Duration(seconds: 2), () {
       if (!mounted) return;
-
       setState(() {
         _showingFeedback = false;
         _currentIndex++;

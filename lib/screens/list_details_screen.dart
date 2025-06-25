@@ -5,6 +5,7 @@ import '../widgets/word_card.dart';
 import '../widgets/inline_add_word.dart';
 import '../widgets/csv_upload_modal.dart';
 import '../widgets/quiz_options_modal.dart';
+import '../widgets/copy_list_modal.dart';
 import '../models/enums.dart';
 import 'flashcard_details_screen.dart';
 import 'home_screen.dart';
@@ -67,9 +68,11 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   Future<void> _loadListPrivacy() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    final ownerId = widget.userId ?? user.uid;
+    print('[DEBUG] Loading privacy for userId: $ownerId, listId: ${widget.listId}');
     final doc = await FirebaseFirestore.instance
         .collection('users')
-        .doc(user.uid)
+        .doc(ownerId)
         .collection('vocabLists')
         .doc(widget.listId)
         .get();
@@ -81,9 +84,11 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   }
 
   Query<Map<String, dynamic>> _getFilteredQuery() {
+    final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser?.uid;
+    print('[DEBUG] Querying words for userId: $ownerId, listId: ${widget.listId}');
     final baseQuery = FirebaseFirestore.instance
         .collection('users')
-        .doc(FirebaseAuth.instance.currentUser?.uid)
+        .doc(ownerId)
         .collection('vocabLists')
         .doc(widget.listId)
         .collection('words');
@@ -102,7 +107,6 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       case WordSortOption.hardestFirst:
         return baseQuery.orderBy('hardness', descending: false);
       case WordSortOption.random:
-        // For random order, we'll fetch all documents and shuffle them in memory
         return baseQuery;
     }
   }
@@ -737,32 +741,34 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       ),
                     ),
                     const SizedBox(width: 16),
-                    FilledButton.icon(
-                      onPressed: () {
-                        if (_isEditingWords) {
-                          if (!mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Please finish editing first')),
-                          );
-                          return;
-                        }
-                        setState(() {
-                          _isAddingWord = true;
-                          _addMultiple = false;
-                        });
-                        _scrollToBottom();
-                      },
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add Word'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.blue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
+                    if (widget.userId == null || widget.userId == FirebaseAuth.instance.currentUser!.uid) ...[
+                      FilledButton.icon(
+                        onPressed: () {
+                          if (_isEditingWords) {
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Please finish editing first')),
+                            );
+                            return;
+                          }
+                          setState(() {
+                            _isAddingWord = true;
+                            _addMultiple = false;
+                          });
+                          _scrollToBottom();
+                        },
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add Word'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.blue,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -1033,80 +1039,114 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                   width: double.infinity,
                   child: Column(
                     children: [
-                      FilledButton.icon(
-                        onPressed: () {
-                          if (_isEditingWords) {
-                            if (!mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Please finish editing first')),
+                      if (widget.userId != null && widget.userId != FirebaseAuth.instance.currentUser!.uid) ...[
+                        FilledButton.icon(
+                          onPressed: () async {
+                            // Show modal to enter new list name
+                            showDialog(
+                              context: context,
+                              builder: (context) => CopyListModal(
+                                sourceListId: widget.listId,
+                                sourceUserId: widget.userId!,
+                              ),
                             );
-                            return;
-                          }
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => FlashcardDetailsScreen(
+                          },
+                          icon: const Icon(Icons.copy),
+                          label: const Text(
+                            'Copy List',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.blue,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            minimumSize: const Size(double.infinity, 0),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ] else ...[
+                        FilledButton.icon(
+                          onPressed: () {
+                            if (_isEditingWords) {
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Please finish editing first')),
+                              );
+                              return;
+                            }
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => FlashcardDetailsScreen(
+                                  listId: widget.listId,
+                                  listTitle: widget.listTitle,
+                                  userId: widget.userId,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.flip),
+                          label: const Text(
+                            'Review Flashcards',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.blue,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            minimumSize: const Size(double.infinity, 0),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: () {
+                            if (_isEditingWords) {
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Please finish editing first')),
+                              );
+                              return;
+                            }
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              builder: (context) => QuizOptionsModal(
                                 listId: widget.listId,
                                 listTitle: widget.listTitle,
+                                userId: widget.userId,
                               ),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.flip),
-                        label: const Text(
-                          'Review Flashcards',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.blue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          minimumSize: const Size(double.infinity, 0),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: () {
-                          if (_isEditingWords) {
-                            if (!mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Please finish editing first')),
                             );
-                            return;
-                          }
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            builder: (context) => QuizOptionsModal(
-                              listId: widget.listId,
-                              listTitle: widget.listTitle,
+                          },
+                          icon: const Icon(Icons.quiz),
+                          label: const Text(
+                            'Quiz Mode',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
                             ),
-                          );
-                        },
-                        icon: const Icon(Icons.quiz),
-                        label: const Text(
-                          'Quiz Mode',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.green,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            minimumSize: const Size(double.infinity, 0),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                         ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.green,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          minimumSize: const Size(double.infinity, 0),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
