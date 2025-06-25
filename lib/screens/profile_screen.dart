@@ -10,6 +10,7 @@ import '../models/friend_models.dart';
 import 'friend_search_screen.dart';
 import 'friend_requests_screen.dart';
 import '../services/user_service.dart';
+import 'friend_profile_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -119,13 +120,18 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
             throw Exception('User not authenticated');
           }
 
-          // If there's an old image, delete it from storage
-          if (_profileImageUrl != null && _profileImageUrl!.isNotEmpty) {
+          // If there's an old image URL in Firebase Storage, delete it.
+          if (_profileImageUrl != null && _profileImageUrl!.startsWith('http')) {
             try {
               await FirebaseStorage.instance.refFromURL(_profileImageUrl!).delete();
-            } catch (e) {
-              // It's okay if the old file doesn't exist, maybe it was already deleted.
-              print('Could not delete old profile picture: $e');
+            } on FirebaseException catch (e) {
+              if (e.code == 'object-not-found') {
+                // This is fine, the object didn't exist anyway.
+                print('Old profile picture not found, continuing with upload.');
+              } else {
+                // A different Firebase error occurred, rethrow it to be handled.
+                rethrow;
+              }
             }
           }
 
@@ -711,10 +717,10 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                     child: ListTile(
                       leading: CircleAvatar(
                         backgroundColor: Colors.blue,
-                        backgroundImage: friend.profileImageUrl != null 
-                            ? NetworkImage(friend.profileImageUrl!) 
+                        backgroundImage: friend.profileImageUrl != null && friend.profileImageUrl!.startsWith('http')
+                            ? NetworkImage(friend.profileImageUrl!)
                             : null,
-                        child: friend.profileImageUrl == null
+                        child: friend.profileImageUrl == null || !friend.profileImageUrl!.startsWith('http')
                             ? Text(
                                 friend.name.isNotEmpty ? friend.name[0].toUpperCase() : '?',
                                 style: const TextStyle(
@@ -736,6 +742,20 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                             ),
                         ],
                       ),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => FriendProfileScreen(
+                              friendId: friend.friendId,
+                              friendName: friend.name,
+                              friendUsername: friend.username,
+                              friendProfileImageUrl: friend.profileImageUrl,
+                              friendNativeLanguage: friend.nativeLanguage,
+                              friendLearningLanguage: friend.learningLanguage,
+                            ),
+                          ),
+                        );
+                      },
                       trailing: PopupMenuButton<String>(
                         icon: const Icon(Icons.more_vert),
                         onSelected: (value) async {
@@ -762,15 +782,16 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                             if (confirmed == true) {
                               final success = await FriendService.removeFriend(friend.friendId);
                               if (!mounted) return;
+                              final messenger = ScaffoldMessenger.of(context);
                               if (success) {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                                messenger.showSnackBar(
                                   SnackBar(
                                     content: Text('Removed ${friend.name} from friends'),
                                     backgroundColor: Colors.orange,
                                   ),
                                 );
                               } else {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                                messenger.showSnackBar(
                                   const SnackBar(
                                     content: Text('Failed to remove friend'),
                                     backgroundColor: Colors.red,

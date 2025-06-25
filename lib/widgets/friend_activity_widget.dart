@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import '../services/friend_service.dart';
 import '../models/friend_models.dart';
+import '../screens/friend_profile_screen.dart';
+import '../services/user_service.dart';
 
 class FriendActivityWidget extends StatelessWidget {
   const FriendActivityWidget({super.key});
@@ -74,44 +76,86 @@ class _FriendRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 13,
-            backgroundColor: Colors.blue,
-            backgroundImage: friend.profileImageUrl != null 
-                ? FileImage(File(friend.profileImageUrl!)) 
-                : null,
-            child: friend.profileImageUrl == null
-                ? Text(
-                    friend.name.isNotEmpty ? friend.name[0].toUpperCase() : '?',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  )
-                : null,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  friend.name,
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  detail,
-                  style: const TextStyle(fontSize: 14, color: Colors.black54),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+      child: GestureDetector(
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => FriendProfileScreen(
+                friendId: friend.friendId,
+                friendName: friend.name,
+                friendUsername: friend.username,
+                friendProfileImageUrl: friend.profileImageUrl,
+                friendNativeLanguage: friend.nativeLanguage,
+                friendLearningLanguage: friend.learningLanguage,
+              ),
             ),
-          ),
-        ],
+          );
+        },
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 13,
+              backgroundColor: Colors.blue,
+              backgroundImage: friend.profileImageUrl != null && friend.profileImageUrl!.startsWith('http')
+                  ? NetworkImage(friend.profileImageUrl!)
+                  : null,
+              child: friend.profileImageUrl == null || !friend.profileImageUrl!.startsWith('http')
+                  ? Text(
+                      friend.name.isNotEmpty ? friend.name[0].toUpperCase() : '?',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          friend.name,
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      FutureBuilder<int>(
+                        future: UserService.getUserStreak(friend.friendId),
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState == ConnectionState.waiting) {
+                            return const SizedBox(width: 24, height: 16, child: CircularProgressIndicator(strokeWidth: 2));
+                          }
+                          final streak = snapshot.data ?? 0;
+                          return Row(
+                            children: [
+                              const SizedBox(width: 8),
+                              Icon(Icons.local_fire_department, color: Colors.orange, size: 16),
+                              const SizedBox(width: 2),
+                              Text(
+                                '$streak',
+                                style: const TextStyle(fontSize: 14, color: Colors.orange, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  Text(
+                    detail,
+                    style: const TextStyle(fontSize: 14, color: Colors.black54),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

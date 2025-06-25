@@ -129,15 +129,6 @@ class FriendService {
 
       final request = FriendRequest.fromFirestore(requestDoc);
       
-      // Update request status
-      await _firestore
-          .collection('friendRequests')
-          .doc(requestId)
-          .update({
-        'status': 'accepted',
-        'respondedAt': FieldValue.serverTimestamp(),
-      });
-
       // Add to both users' friends lists
       final batch = _firestore.batch();
 
@@ -190,6 +181,9 @@ class FriendService {
           'addedAt': FieldValue.serverTimestamp(),
         },
       );
+
+      // Delete the original friend request document
+      batch.delete(_firestore.collection('friendRequests').doc(requestId));
 
       await batch.commit();
       return true;

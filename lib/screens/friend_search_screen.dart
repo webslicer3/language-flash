@@ -75,33 +75,16 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
     final success = await FriendService.sendFriendRequest(username);
     if (!mounted) return;
     if (success) {
-      // Optimistically add a pending request
-      setState(() {
-        final user = _searchResults.firstWhere((u) => u.username == username);
-        _outgoingRequests.add(FriendRequest(
-          id: '', // Temporary, will be replaced by stream
-          fromUserId: '',
-          fromUsername: '',
-          fromName: '',
-          fromProfileImageUrl: null,
-          toUserId: user.userId,
-          toUsername: user.username,
-          toName: user.name,
-          status: 'pending',
-          createdAt: DateTime.now(),
-        ));
-      });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Friend request sent to @$username'),
+        const SnackBar(
+          content: Text('Friend request sent!'),
           backgroundColor: Colors.green,
         ),
       );
-      await _searchUsers();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Failed to send friend request. Please try again.'),
+          content: Text('Failed to send friend request. The user may not exist or you may already be friends.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -264,10 +247,10 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
           child: ListTile(
             leading: CircleAvatar(
               backgroundColor: Colors.blue,
-              backgroundImage: user.profileImageUrl != null 
-                  ? FileImage(File(user.profileImageUrl!)) 
+              backgroundImage: user.profileImageUrl != null && user.profileImageUrl!.startsWith('http')
+                  ? NetworkImage(user.profileImageUrl!)
                   : null,
-              child: user.profileImageUrl == null
+              child: user.profileImageUrl == null || !user.profileImageUrl!.startsWith('http')
                   ? Text(
                       user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
                       style: const TextStyle(

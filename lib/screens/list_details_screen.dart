@@ -12,11 +12,13 @@ import 'home_screen.dart';
 class ListDetailsScreen extends StatefulWidget {
   final String listId;
   final String listTitle;
+  final String? userId;
 
   const ListDetailsScreen({
     super.key,
     required this.listId,
     required this.listTitle,
+    this.userId,
   });
 
   @override
@@ -46,13 +48,20 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   final Map<String, TextEditingController> _presentControllers = {};
   final Map<String, TextEditingController> _futureControllers = {};
 
+  late String _currentUserId;
+  final TextEditingController _searchController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
+    _currentUserId = widget.userId ?? FirebaseAuth.instance.currentUser!.uid;
     _wordsStream = _getFilteredQuery().snapshots();
     _listTitle = widget.listTitle;
     _titleController.text = _listTitle;
     _loadListPrivacy();
+    _searchController.addListener(() {
+      setState(() {});
+    });
   }
 
   Future<void> _loadListPrivacy() async {
@@ -229,8 +238,92 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
     }
   }
 
+  void _addWord(String nativeWord, String foreignWord) async {
+    if (nativeWord.isNotEmpty && foreignWord.isNotEmpty) {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(_currentUserId)
+          .collection('vocabLists')
+          .doc(widget.listId)
+          .collection('words')
+          .add({
+        'word': nativeWord,
+        'translation': foreignWord,
+        'createdAt': FieldValue.serverTimestamp(),
+        'hardness': 10,
+        'isVerb': false,
+      });
+    }
+  }
+
+  void _deleteList() async {
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(_currentUserId)
+        .collection('vocabLists')
+        .doc(widget.listId)
+        .delete();
+  }
+
+  void _showAddWordDialog() {
+    // Only show the add word dialog if the user is viewing their own list
+    if (widget.userId != null && widget.userId != FirebaseAuth.instance.currentUser!.uid) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("You can only add words to your own lists.")),
+      );
+      return;
+    }
+    showDialog(
+      context: context,
+      builder: (context) => InlineAddWord(
+        listId: widget.listId,
+        userId: _currentUserId,
+      ),
+    );
+  }
+
+  void _showDeleteConfirmation() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete List'),
+        content: Text('Are you sure you want to delete the list "$_listTitle"? This action cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              _deleteList();
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('List "$_listTitle" deleted')),
+              );
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showQuizOptionsModal() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => QuizOptionsModal(
+        listId: widget.listId,
+        listTitle: widget.listTitle,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    bool isOwnList = widget.userId == null || widget.userId == FirebaseAuth.instance.currentUser!.uid;
+
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -337,24 +430,35 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                   ),
                 ),
               )
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_privacy == 'public')
-                    const Icon(Icons.remove_red_eye, color: Colors.white, size: 24)
-                  else if (_privacy == 'friends')
-                    const Icon(Icons.people, color: Colors.white, size: 24)
-                  else
-                    const Icon(Icons.lock, color: Colors.white, size: 24),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      _listTitle,
-                      style: const TextStyle(color: Colors.white, fontSize: 24),
-                      overflow: TextOverflow.ellipsis,
+            : GestureDetector(
+                onTap: () {
+                  if (isOwnList) {
+                    setState(() {
+                      _isEditingTitle = true;
+                      _isEditingWords = false;
+                      _titleController.text = _listTitle;
+                    });
+                  }
+                },
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_privacy == 'public')
+                      const Icon(Icons.remove_red_eye, color: Colors.white, size: 24)
+                    else if (_privacy == 'friends')
+                      const Icon(Icons.people, color: Colors.white, size: 24)
+                    else
+                      const Icon(Icons.lock, color: Colors.white, size: 24),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        _listTitle,
+                        style: const TextStyle(color: Colors.white, fontSize: 24),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
         actions: [
           if (_isEditingTitle || _isEditingWords)
@@ -537,29 +641,41 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       },
                     ),
                   );
+                } else if (value == 'delete') {
+                  _showDeleteConfirmation();
                 }
               },
               itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: 'change_privacy',
-                  child: Text('Change Privacy'),
-                ),
-                const PopupMenuItem(
-                  value: 'edit_title',
-                  child: Text('Edit Title'),
-                ),
-                const PopupMenuItem(
-                  value: 'edit_words',
-                  child: Text('Edit Words'),
-                ),
-                const PopupMenuItem(
-                  value: 'reset_hardness',
-                  child: Text('Reset All Word Difficulties'),
-                ),
-                const PopupMenuItem(
-                  value: 'upload_csv',
-                  child: Text('Import CSV'),
-                ),
+                if (isOwnList)
+                  const PopupMenuItem(
+                    value: 'change_privacy',
+                    child: Text('Change Privacy'),
+                  ),
+                if (isOwnList)
+                  const PopupMenuItem(
+                    value: 'edit_title',
+                    child: Text('Edit Title'),
+                  ),
+                if (isOwnList)
+                  const PopupMenuItem(
+                    value: 'edit_words',
+                    child: Text('Edit Words'),
+                  ),
+                if (isOwnList)
+                  const PopupMenuItem(
+                    value: 'reset_hardness',
+                    child: Text('Reset All Word Difficulties'),
+                  ),
+                if (isOwnList)
+                  const PopupMenuItem(
+                    value: 'upload_csv',
+                    child: Text('Import CSV'),
+                  ),
+                if (isOwnList)
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Delete List'),
+                  ),
               ],
             ),
         ],
@@ -681,7 +797,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       )
                     : ListView.builder(
                         controller: _scrollController,
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         itemCount: words.length + (_isAddingWord ? 1 : 0),
                         itemBuilder: (context, index) {
                           if (_isAddingWord && index == words.length) {
@@ -690,8 +806,8 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 InlineAddWord(
-                                  key: _formKey,
                                   listId: widget.listId,
+                                  userId: _currentUserId,
                                   onComplete: () => setState(() => _isAddingWord = false),
                                   addMultiple: _addMultiple,
                                   onWordAdded: () {
@@ -904,6 +1020,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                                     wordId: wordDoc.id,
                                     listId: widget.listId,
                                     word: wordData,
+                                    userId: _currentUserId,
                                   ),
                             ),
                           );

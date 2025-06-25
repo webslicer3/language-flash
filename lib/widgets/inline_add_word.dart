@@ -5,16 +5,18 @@ import 'package:flutter/services.dart';
 
 class InlineAddWord extends StatefulWidget {
   final String listId;
-  final VoidCallback onComplete;
+  final VoidCallback? onComplete;
   final bool addMultiple;
-  final VoidCallback onWordAdded;
+  final VoidCallback? onWordAdded;
+  final String? userId;
 
   const InlineAddWord({
     super.key,
     required this.listId,
-    required this.onComplete,
-    required this.addMultiple,
-    required this.onWordAdded,
+    this.onComplete,
+    this.addMultiple = false,
+    this.onWordAdded,
+    this.userId,
   });
 
   @override
@@ -50,7 +52,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
 
   Future<void> _loadUserSettings() async {
     try {
-      final userId = FirebaseAuth.instance.currentUser?.uid;
+      final userId = widget.userId ?? FirebaseAuth.instance.currentUser?.uid;
       if (userId == null) return;
 
       final userDoc = await FirebaseFirestore.instance
@@ -105,6 +107,11 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
     setState(() => _isLoading = true);
 
     try {
+      final userId = widget.userId ?? FirebaseAuth.instance.currentUser?.uid;
+      if (userId == null) {
+        throw Exception("User not logged in.");
+      }
+
       final wordData = {
         'word': _wordController.text.trim(),
         'translation': _translationController.text.trim(),
@@ -125,18 +132,18 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
 
       await FirebaseFirestore.instance
           .collection('users')
-          .doc(FirebaseAuth.instance.currentUser?.uid)
+          .doc(userId)
           .collection('vocabLists')
           .doc(widget.listId)
           .collection('words')
           .add(wordData);
 
-      widget.onWordAdded();
+      widget.onWordAdded?.call();
       
       if (widget.addMultiple) {
         _resetForm();
       } else {
-        widget.onComplete();
+        widget.onComplete?.call();
       }
     } catch (e) {
       if (mounted) {
@@ -167,10 +174,11 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Form(
           key: _formKey,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -239,7 +247,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                 ],
               ),
               if (_showVerbOption) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     const Text('Is this a verb?'),
@@ -252,7 +260,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                   ],
                 ),
                 if (_isVerb) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
@@ -261,6 +269,8 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                           decoration: const InputDecoration(
                             labelText: 'Past Tense',
                             border: OutlineInputBorder(),
+                            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                            isDense: true,
                           ),
                           validator: _isVerb
                               ? (value) {
@@ -279,6 +289,8 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                           decoration: const InputDecoration(
                             labelText: 'Present Tense',
                             border: OutlineInputBorder(),
+                            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                            isDense: true,
                           ),
                           validator: _isVerb
                               ? (value) {
@@ -297,6 +309,8 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                           decoration: const InputDecoration(
                             labelText: 'Future Tense',
                             border: OutlineInputBorder(),
+                            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                            isDense: true,
                           ),
                           validator: _isVerb
                               ? (value) {
@@ -312,12 +326,12 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                   ),
                 ],
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: () => widget.onComplete(),
+                    onPressed: () => widget.onComplete?.call(),
                     child: const Text('Cancel'),
                   ),
                   const SizedBox(width: 8),

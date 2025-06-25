@@ -1,0 +1,25 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "vocabLists",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "lastAccessed",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "words",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "hardness",
+          "order": "ASCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+} 

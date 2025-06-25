@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class WordCard extends StatefulWidget {
   final Map<String, dynamic> word;
   final String wordId;
   final String listId;
+  final String userId;
 
   const WordCard({
     super.key,
     required this.word,
     required this.wordId,
     required this.listId,
+    required this.userId,
   });
 
   @override
