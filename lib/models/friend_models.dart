@@ -39,7 +39,9 @@ class FriendRequest {
       toUsername: data['toUsername'] ?? '',
       toName: data['toName'] ?? '',
       status: data['status'] ?? 'pending',
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      createdAt: data['createdAt'] != null 
+          ? (data['createdAt'] as Timestamp).toDate()
+          : DateTime.now(), // Default to current time if null
       respondedAt: data['respondedAt'] != null 
           ? (data['respondedAt'] as Timestamp).toDate() 
           : null,
@@ -120,7 +122,9 @@ class Friend {
       nativeLanguage: data['nativeLanguage'],
       learningLanguage: data['learningLanguage'],
       profileImageUrl: data['profileImageUrl'],
-      addedAt: (data['addedAt'] as Timestamp).toDate(),
+      addedAt: data['addedAt'] != null 
+          ? (data['addedAt'] as Timestamp).toDate()
+          : DateTime.now(), // Default to current time if null
       lastActivity: data['lastActivity'] != null 
           ? (data['lastActivity'] as Timestamp).toDate() 
           : null,
@@ -173,7 +177,9 @@ class UserProfile {
       nativeLanguage: data['nativeLanguage'],
       learningLanguage: data['learningLanguage'],
       profileImageUrl: data['profileImageUrl'],
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      createdAt: data['createdAt'] != null 
+          ? (data['createdAt'] as Timestamp).toDate()
+          : DateTime.now(), // Default to current time if null
       dailyStreak: data['dailyStreak'],
       lastActivity: data['lastActivity'] != null 
           ? (data['lastActivity'] as Timestamp).toDate() 

@@ -780,9 +780,11 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                             );
                             
                             if (confirmed == true) {
+                              // Get the messenger before the async operation
+                              final messenger = ScaffoldMessenger.of(context);
                               final success = await FriendService.removeFriend(friend.friendId);
                               if (!mounted) return;
-                              final messenger = ScaffoldMessenger.of(context);
+                              
                               if (success) {
                                 messenger.showSnackBar(
                                   SnackBar(

@@ -105,9 +105,11 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
                 );
                 
                 if (confirmed == true) {
+                  // Get the messenger before the async operation
+                  final messenger = ScaffoldMessenger.of(context);
                   final success = await FriendService.removeFriend(widget.friendId);
                   if (!mounted) return;
-                  final messenger = ScaffoldMessenger.of(context);
+                  
                   if (success) {
                     Navigator.of(context).pop();
                     messenger.showSnackBar(
