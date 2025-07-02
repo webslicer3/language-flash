@@ -419,7 +419,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
                   itemCount: lists.length,
                   itemBuilder: (context, index) {
                     try {
-                      final list = lists[index];
+                    final list = lists[index];
                       final data = list.data();
                       if (data is! Map<String, dynamic>) {
                         return ListTile(
@@ -427,66 +427,66 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
                           subtitle: Text('Document is not a map'),
                         );
                       }
-                      final title = data['title'] ?? 'Unknown List';
-                      final language = data['language'] ?? 'Unknown';
-                      final privacy = data['privacy'] ?? 'private';
+                    final title = data['title'] ?? 'Unknown List';
+                    final language = data['language'] ?? 'Unknown';
+                    final privacy = data['privacy'] ?? 'private';
                       final lastAccessed = data['lastAccessed'] is Timestamp ? data['lastAccessed'] as Timestamp : null;
-                      final flag = _languageFlag(language);
-                      
-                      return Card(
-                        margin: const EdgeInsets.symmetric(vertical: 4),
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: Colors.blue,
-                            child: Text(
-                              flag,
-                              style: const TextStyle(fontSize: 18),
-                            ),
+                    final flag = _languageFlag(language);
+                    
+                    return Card(
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: Colors.blue,
+                          child: Text(
+                            flag,
+                            style: const TextStyle(fontSize: 18),
                           ),
-                          title: Text(title),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(language),
-                              Row(
-                                children: [
-                                  Icon(
+                        ),
+                        title: Text(title),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(language),
+                            Row(
+                              children: [
+                                Icon(
                                     privacy == 'public' ? Icons.public : (privacy == 'friends' ? Icons.people : Icons.lock),
-                                    size: 14,
-                                    color: Colors.grey,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
+                                  size: 14,
+                                  color: Colors.grey,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
                                     privacy == 'public'
                                         ? 'Public'
                                         : (privacy == 'friends' ? 'Friends Only' : 'Private'),
+                                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                ),
+                                if (lastAccessed != null) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '• ${_formatTimeAgo(lastAccessed.toDate())}',
                                     style: const TextStyle(fontSize: 12, color: Colors.grey),
                                   ),
-                                  if (lastAccessed != null) ...[
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '• ${_formatTimeAgo(lastAccessed.toDate())}',
-                                      style: const TextStyle(fontSize: 12, color: Colors.grey),
-                                    ),
-                                  ],
                                 ],
-                              ),
-                            ],
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (context) => ListDetailsScreen(
-                                  listId: list.id,
-                                  listTitle: title,
-                                  userId: widget.friendId,
-                                ),
-                              ),
-                            );
-                          },
+                              ],
+                            ),
+                          ],
                         ),
-                      );
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => ListDetailsScreen(
+                                listId: list.id,
+                                listTitle: title,
+                                userId: widget.friendId,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    );
                     } catch (e, stack) {
                       return ListTile(
                         title: Text('Error loading this list'),

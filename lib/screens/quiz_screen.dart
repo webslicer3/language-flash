@@ -158,16 +158,16 @@ class _QuizScreenState extends State<QuizScreen> {
       final now = DateTime.now();
       final today = "${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
       final userDoc = FirebaseFirestore.instance.collection('users').doc(ownerId);
-      await userDoc.set({
-        'activityDates': FieldValue.arrayUnion([today]),
-        'dailyPracticeCounts.$today': FieldValue.increment(1),
-      }, SetOptions(merge: true));
-      await FirebaseFirestore.instance
-        .collection('users')
+        await userDoc.set({
+          'activityDates': FieldValue.arrayUnion([today]),
+          'dailyPracticeCounts.$today': FieldValue.increment(1),
+        }, SetOptions(merge: true));
+        await FirebaseFirestore.instance
+          .collection('users')
         .doc(ownerId)
-        .collection('vocabLists')
-        .doc(widget.listId)
-        .update({'lastAccessed': FieldValue.serverTimestamp()});
+          .collection('vocabLists')
+          .doc(widget.listId)
+          .update({'lastAccessed': FieldValue.serverTimestamp()});
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

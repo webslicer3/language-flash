@@ -354,12 +354,18 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                 String norm(String? s) => (s ?? '').trim();
                 // Only update if controllers exist for this word
                 if (!_controllers.containsKey(wordId) && !_translationControllers.containsKey(wordId) && !_pastControllers.containsKey(wordId) && !_presentControllers.containsKey(wordId) && !_futureControllers.containsKey(wordId)) {
+                  print('Skipping wordId: ' + wordId + ' - no controllers found');
                   continue;
                 }
+                print('Processing wordId: ' + wordId + ' - controllers exist');
+                // Debug prints for word
+                print('Comparing controller (word): "' + (_controllers[wordId]?.text ?? 'null') + '" with firestore: "' + (wordData['word'] ?? 'null') + '"');
                 if (norm(_controllers[wordId]?.text) != norm(wordData['word'])) {
                   batch.update(doc.reference, {'word': _controllers[wordId]?.text.trim() ?? ''});
                   changed = true;
                 }
+                // Debug prints for translation
+                print('Comparing controller (translation): "' + (_translationControllers[wordId]?.text ?? 'null') + '" with firestore: "' + (wordData['translation'] ?? 'null') + '"');
                 if (norm(_translationControllers[wordId]?.text) != norm(wordData['translation'])) {
                   batch.update(doc.reference, {'translation': _translationControllers[wordId]?.text.trim() ?? ''});
                   changed = true;
@@ -378,7 +384,10 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     changed = true;
                   }
                 }
-                if (changed) changedCount++;
+                if (changed) {
+                  changedCount++;
+                  print('Changed detected for wordId: ' + wordId + ', changedCount: ' + changedCount.toString());
+                }
               }
               await batch.commit();
               setState(() {
@@ -474,6 +483,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                   await _updateListTitle();
                   setState(() => _isEditingTitle = false);
                 } else if (_isEditingWords) {
+                  print('=== SAVE BUTTON PRESSED - STARTING WORD SAVE ===');
                   // Save all word edits (word, translation, participles)
                   final wordsSnapshot = await FirebaseFirestore.instance
                       .collection('users')
@@ -491,15 +501,25 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     String norm(String? s) => (s ?? '').trim();
                     // Only update if controllers exist for this word
                     if (!_controllers.containsKey(wordId) && !_translationControllers.containsKey(wordId) && !_pastControllers.containsKey(wordId) && !_presentControllers.containsKey(wordId) && !_futureControllers.containsKey(wordId)) {
+                      print('Skipping wordId: ' + wordId + ' - no controllers found');
                       continue;
                     }
+                    print('Processing wordId: ' + wordId + ' - controllers exist');
+                    // Debug prints for word
+                    print('Comparing controller (word): "' + (_controllers[wordId]?.text ?? 'null') + '" with firestore: "' + (wordData['word'] ?? 'null') + '"');
                     if (norm(_controllers[wordId]?.text) != norm(wordData['word'])) {
                       batch.update(doc.reference, {'word': _controllers[wordId]?.text.trim() ?? ''});
                       changed = true;
                     }
+                    // Debug prints for translation
+                    print('Comparing controller (translation): "' + (_translationControllers[wordId]?.text ?? 'null') + '" with firestore: "' + (wordData['translation'] ?? 'null') + '"');
                     if (norm(_translationControllers[wordId]?.text) != norm(wordData['translation'])) {
                       batch.update(doc.reference, {'translation': _translationControllers[wordId]?.text.trim() ?? ''});
                       changed = true;
+                    }
+                    if (changed) {
+                      changedCount++;
+                      print('Changed detected for wordId: ' + wordId + ', changedCount: ' + changedCount.toString());
                     }
                   }
                   await batch.commit();
@@ -742,32 +762,32 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     ),
                     const SizedBox(width: 16),
                     if (widget.userId == null || widget.userId == FirebaseAuth.instance.currentUser!.uid) ...[
-                      FilledButton.icon(
-                        onPressed: () {
-                          if (_isEditingWords) {
-                            if (!mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Please finish editing first')),
-                            );
-                            return;
-                          }
-                          setState(() {
-                            _isAddingWord = true;
-                            _addMultiple = false;
-                          });
-                          _scrollToBottom();
-                        },
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add Word'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.blue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
+                    FilledButton.icon(
+                      onPressed: () {
+                        if (_isEditingWords) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Please finish editing first')),
+                          );
+                          return;
+                        }
+                        setState(() {
+                          _isAddingWord = true;
+                          _addMultiple = false;
+                        });
+                        _scrollToBottom();
+                      },
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add Word'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
                         ),
                       ),
+                    ),
                     ],
                   ],
                 ),
@@ -1070,82 +1090,82 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                           ),
                         ),
                       ] else ...[
-                        FilledButton.icon(
-                          onPressed: () {
-                            if (_isEditingWords) {
-                              if (!mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Please finish editing first')),
-                              );
-                              return;
-                            }
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => FlashcardDetailsScreen(
-                                  listId: widget.listId,
-                                  listTitle: widget.listTitle,
-                                  userId: widget.userId,
-                                ),
-                              ),
+                      FilledButton.icon(
+                        onPressed: () {
+                          if (_isEditingWords) {
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Please finish editing first')),
                             );
-                          },
-                          icon: const Icon(Icons.flip),
-                          label: const Text(
-                            'Review Flashcards',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.blue,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            minimumSize: const Size(double.infinity, 0),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: () {
-                            if (_isEditingWords) {
-                              if (!mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Please finish editing first')),
-                              );
-                              return;
-                            }
-                            showModalBottomSheet(
-                              context: context,
-                              isScrollControlled: true,
-                              builder: (context) => QuizOptionsModal(
+                            return;
+                          }
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => FlashcardDetailsScreen(
                                 listId: widget.listId,
                                 listTitle: widget.listTitle,
-                                userId: widget.userId,
+                                  userId: widget.userId,
                               ),
-                            );
-                          },
-                          icon: const Icon(Icons.quiz),
-                          label: const Text(
-                            'Quiz Mode',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
                             ),
-                          ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.green,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            minimumSize: const Size(double.infinity, 0),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.flip),
+                        label: const Text(
+                          'Review Flashcards',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.blue,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          minimumSize: const Size(double.infinity, 0),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: () {
+                          if (_isEditingWords) {
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Please finish editing first')),
+                            );
+                            return;
+                          }
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            builder: (context) => QuizOptionsModal(
+                              listId: widget.listId,
+                              listTitle: widget.listTitle,
+                                userId: widget.userId,
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.quiz),
+                        label: const Text(
+                          'Quiz Mode',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.green,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          minimumSize: const Size(double.infinity, 0),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
                       ],
                     ],
                   ),

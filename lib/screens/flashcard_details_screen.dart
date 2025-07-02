@@ -272,14 +272,14 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
           icon: const Icon(Icons.arrow_back),
           onPressed: () async {
             final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser!.uid;
-            await FirebaseFirestore.instance
-                .collection('users')
+              await FirebaseFirestore.instance
+                  .collection('users')
                 .doc(ownerId)
-                .collection('vocabLists')
-                .doc(widget.listId)
-                .update({
-              'totalReviews': FieldValue.increment(1),
-            });
+                  .collection('vocabLists')
+                  .doc(widget.listId)
+                  .update({
+                'totalReviews': FieldValue.increment(1),
+              });
             if (mounted) {
               Navigator.pushReplacement(
                 context,

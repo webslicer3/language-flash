@@ -17,57 +17,26 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  int _streak = 0;
-  bool _isLoading = true;
-  int _wordsPractisedToday = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadStreakData();
+  Future<void> _refreshAll() async {
+    setState(() {}); // Triggers FutureBuilders to reload
   }
 
-  Future<void> _loadStreakData() async {
-    if (!mounted) return;
-    setState(() {
-      _isLoading = true;
-    });
-
-    // Load cached streak data
-    final prefs = await SharedPreferences.getInstance();
-    final cachedStreak = prefs.getInt('streak') ?? 0;
-    if (!mounted) return;
-    setState(() {
-      _streak = cachedStreak;
-      _isLoading = false;
-    });
-
-    // Fetch latest streak data from Firestore
+  Future<int> _fetchWordsPractisedToday() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
-      _streak = await UserService.getUserStreak(user.uid);
-      // Count all words with hardness < 10 across all lists
       int count = 0;
       final listsSnapshot = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .collection('vocabLists')
           .get();
-      print('Found \\${listsSnapshot.docs.length} vocab lists');
       for (var listDoc in listsSnapshot.docs) {
         final wordsSnapshot = await listDoc.reference.collection('words').where('hardness', isLessThan: 10).get();
-        print('List "${listDoc['title']}" has \\${wordsSnapshot.size} words with hardness < 10');
         count += wordsSnapshot.size;
       }
-      print('Total words with hardness < 10: \\${count}');
-      if (!mounted) return;
-      setState(() {
-        _wordsPractisedToday = count;
-      });
+      return count;
     }
-
-    // Update cache with latest data
-    await prefs.setInt('streak', _streak);
+    return 0;
   }
 
   @override
@@ -80,199 +49,221 @@ class _DashboardScreenState extends State<DashboardScreen> {
         foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            IntrinsicHeight(
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 1,
-                    child: FutureBuilder<int>(
-                      future: UserService.getUserStreak(user?.uid),
-                      builder: (context, snapshot) {
-                        final streak = snapshot.data ?? 0;
-                        return _StatCard(
-                          title: 'Streak',
-                          value: streak.toString(),
-                          subtitle: 'days',
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 2,
-                    child: _StatCard(
-                      title: 'Learning Stats',
-                      valueWidget: RichText(
-                        text: TextSpan(
-                          style: const TextStyle(fontSize: 16, color: Colors.black),
-                          children: [
-                            const TextSpan(text: 'You have mastered '),
-                            TextSpan(
-                              text: '$_wordsPractisedToday',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black),
-                            ),
-                            const TextSpan(text: ' words!'),
-                          ],
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+      body: RefreshIndicator(
+        onRefresh: _refreshAll,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              IntrinsicHeight(
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 1,
+                      child: FutureBuilder<int>(
+                        future: UserService.getUserStreak(user?.uid),
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState == ConnectionState.waiting) {
+                            return _StatCard(
+                              title: 'Streak',
+                              value: '...',
+                              subtitle: 'days',
+                            );
+                          }
+                          final streak = snapshot.data ?? 0;
+                          return _StatCard(
+                            title: 'Streak',
+                            value: streak.toString(),
+                            subtitle: 'days',
+                          );
+                        },
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            _SectionCard(
-              title: '',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8, left: 0, right: 0, bottom: 2),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Your Recent Lists', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Colors.black)),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(builder: (context) => const HomeScreen()),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      flex: 2,
+                      child: FutureBuilder<int>(
+                        future: _fetchWordsPractisedToday(),
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState == ConnectionState.waiting) {
+                            return _StatCard(
+                              title: 'Learning Stats',
+                              value: '...',
+                              subtitle: 'words',
                             );
-                          },
-                          child: const Text(
-                            'See all',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.blue,
-                              fontWeight: FontWeight.w500,
+                          }
+                          final wordsPractised = snapshot.data ?? 0;
+                          return _StatCard(
+                            title: 'Learning Stats',
+                            valueWidget: RichText(
+                              text: TextSpan(
+                                style: const TextStyle(fontSize: 16, color: Colors.black),
+                                children: [
+                                  const TextSpan(text: 'You have mastered '),
+                                  TextSpan(
+                                    text: '$wordsPractised',
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black),
+                                  ),
+                                  const TextSpan(text: ' words!'),
+                                ],
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              _SectionCard(
+                title: '',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8, left: 0, right: 0, bottom: 2),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Your Recent Lists', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Colors.black)),
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(builder: (context) => const HomeScreen()),
+                              );
+                            },
+                            child: const Text(
+                              'See all',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.blue,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  SizedBox(
-                    height: 100,
-                    child: StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(user?.uid)
-                          .collection('vocabLists')
-                          .orderBy('lastAccessed', descending: true)
-                          .limit(5)
-                          .snapshots(),
-                      builder: (context, snapshot) {
-                        if (snapshot.hasError) {
-                          return const Text('Error loading lists');
-                        }
-                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                          return const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 8.0),
-                            child: Text('No recent lists', style: TextStyle(fontSize: 16, color: Colors.black54)),
-                          );
-                        }
-                        final docs = snapshot.data!.docs;
-                        return ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: docs.length,
-                          separatorBuilder: (context, i) => const SizedBox(width: 12),
-                          itemBuilder: (context, i) {
-                            final data = docs[i].data() as Map<String, dynamic>;
-                            final language = data['language'] ?? '';
-                            final title = data['title'] ?? '';
-                            final flag = _languageFlag(language);
-                            return GestureDetector(
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (context) => ListDetailsScreen(
-                                      listId: docs[i].id,
-                                      listTitle: title,
+                    SizedBox(
+                      height: 100,
+                      child: StreamBuilder<QuerySnapshot>(
+                        stream: FirebaseFirestore.instance
+                            .collection('users')
+                            .doc(user?.uid)
+                            .collection('vocabLists')
+                            .orderBy('lastAccessed', descending: true)
+                            .limit(5)
+                            .snapshots(),
+                        builder: (context, snapshot) {
+                          if (snapshot.hasError) {
+                            return const Text('Error loading lists');
+                          }
+                          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8.0),
+                              child: Text('No recent lists', style: TextStyle(fontSize: 16, color: Colors.black54)),
+                            );
+                          }
+                          final docs = snapshot.data!.docs;
+                          return ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: docs.length,
+                            separatorBuilder: (context, i) => const SizedBox(width: 12),
+                            itemBuilder: (context, i) {
+                              final data = docs[i].data() as Map<String, dynamic>;
+                              final language = data['language'] ?? '';
+                              final title = data['title'] ?? '';
+                              final flag = _languageFlag(language);
+                              return GestureDetector(
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (context) => ListDetailsScreen(
+                                        listId: docs[i].id,
+                                        listTitle: title,
+                                      ),
                                     ),
+                                  );
+                                },
+                                child: Container(
+                                  width: 120,
+                                  height: 80,
+                                  margin: const EdgeInsets.symmetric(vertical: 6),
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(14),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black12,
+                                        blurRadius: 4,
+                                        offset: Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
-                                );
-                              },
-                              child: Container(
-                                width: 120,
-                                height: 80,
-                                margin: const EdgeInsets.symmetric(vertical: 6),
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(14),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black12,
-                                      blurRadius: 4,
-                                      offset: Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Text(flag, style: const TextStyle(fontSize: 18)),
-                                        const SizedBox(width: 2),
-                                        Text(
-                                          language,
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Text(flag, style: const TextStyle(fontSize: 18)),
+                                          const SizedBox(width: 2),
+                                          Text(
+                                            language,
+                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Expanded(
+                                        child: Text(
+                                          title,
+                                          style: const TextStyle(fontSize: 13, color: Colors.black),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Expanded(
-                                      child: Text(
-                                        title,
-                                        style: const TextStyle(fontSize: 13, color: Colors.black),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
-                        );
-                      },
+                              );
+                            },
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            // Suggested community lists full width
-            _SectionCard(
-              title: 'Suggested community lists',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  _CommunityListRow(flag: '🇬🇷', language: 'Greek', detail: 'Basic Phrases'),
-                  SizedBox(height: 8),
-                  _CommunityListRow(flag: '🇪🇸', language: 'Spanish', detail: 'At the airport'),
-                ],
+              const SizedBox(height: 16),
+              // Suggested community lists full width
+              _SectionCard(
+                title: 'Suggested community lists',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    _CommunityListRow(flag: '🇬🇷', language: 'Greek', detail: 'Basic Phrases'),
+                    SizedBox(height: 8),
+                    _CommunityListRow(flag: '🇪🇸', language: 'Spanish', detail: 'At the airport'),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            // Friends activity full width
-            _SectionCard(
-              title: '',
-              child: FriendActivityWidget(),
-            ),
-          ],
+              const SizedBox(height: 16),
+              // Friends activity full width
+              _SectionCard(
+                title: '',
+                child: FriendActivityWidget(),
+              ),
+            ],
+          ),
         ),
       ),
     );
