@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/auth_form.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -10,6 +11,12 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen> {
   bool _isLogin = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _isLogin = true;
+  }
 
   @override
   Widget build(BuildContext context) {

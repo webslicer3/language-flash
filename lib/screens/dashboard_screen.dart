@@ -8,6 +8,7 @@ import '../widgets/vocab_list_card.dart';
 import '../widgets/create_list_modal.dart';
 import '../widgets/friend_activity_widget.dart';
 import 'package:languageflash/services/user_service.dart';
+import 'profile_completion_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -17,6 +18,31 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _checkProfileAndRedirect();
+  }
+
+  Future<void> _checkProfileAndRedirect() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    // Wait a second to ensure Firestore doc is created
+    await Future.delayed(const Duration(seconds: 1));
+    final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+    final data = doc.data() as Map<String, dynamic>?;
+    final username = data?['username'];
+    if (username == null || username.toString().trim().isEmpty) {
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (context) => const ProfileCompletionScreen(),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _refreshAll() async {
     setState(() {}); // Triggers FutureBuilders to reload
   }
