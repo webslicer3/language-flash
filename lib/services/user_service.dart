@@ -10,8 +10,15 @@ class UserService {
   static Future<int> getUserStreak(String? uid) async {
     final userId = uid ?? _auth.currentUser?.uid;
     if (userId == null) return 0;
+    
     try {
         final userDoc = await _firestore.collection('users').doc(userId).get();
+        
+        // If document doesn't exist, return 0
+        if (!userDoc.exists) {
+            return 0;
+        }
+        
         final data = userDoc.data();
         if (data == null || data['activityDates'] == null || data['activityDates'].isEmpty) {
             return 0;

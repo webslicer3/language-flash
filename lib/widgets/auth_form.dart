@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/languages.dart';
 import '../screens/profile_completion_screen.dart';
+import '../main.dart';
 import 'dart:async';
 
 class AuthForm extends StatefulWidget {
@@ -48,22 +49,45 @@ class _AuthFormState extends State<AuthForm> {
     print('DEBUG: _submitForm called, isLogin=${widget.isLogin}');
     
     if (widget.isLogin) {
-      if (!_loginFormKey.currentState!.validate()) return;
+      print('DEBUG: Validating login form');
+      if (!_loginFormKey.currentState!.validate()) {
+        print('DEBUG: Login form validation failed');
+        return;
+      }
+      print('DEBUG: Login form validation passed');
     } else {
-      if (!_signUpStep1Key.currentState!.validate()) return;
+      print('DEBUG: Validating signup form');
+      if (!_signUpStep1Key.currentState!.validate()) {
+        print('DEBUG: Signup form validation failed');
+        return;
+      }
+      print('DEBUG: Signup form validation passed');
     }
 
     setState(() => _isLoading = true);
+    print('DEBUG: Set loading to true');
 
     try {
       if (widget.isLogin) {
+        print('DEBUG: Attempting to sign in with email: ${_emailController.text.trim()}');
         await FirebaseAuth.instance.signInWithEmailAndPassword(
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
+        print('DEBUG: Sign in successful');
+        
+        // Navigate to dashboard after successful sign in
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (context) => const MainScreen(),
+            ),
+          );
+        }
       } else {
         // Create the account
         final email = _emailController.text.trim();
+        print('DEBUG: Attempting to create account with email: $email');
         final userCredential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
           email: email,
           password: _passwordController.text,
@@ -92,6 +116,7 @@ class _AuthFormState extends State<AuthForm> {
         }
       }
     } on FirebaseAuthException catch (e) {
+      print('DEBUG: FirebaseAuthException caught: ${e.code} - ${e.message}');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -101,6 +126,7 @@ class _AuthFormState extends State<AuthForm> {
         );
       }
     } catch (e) {
+      print('DEBUG: General exception caught: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -110,6 +136,7 @@ class _AuthFormState extends State<AuthForm> {
         );
       }
     } finally {
+      print('DEBUG: Finally block - setting loading to false');
       if (mounted) {
         setState(() => _isLoading = false);
       }
