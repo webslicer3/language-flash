@@ -84,7 +84,7 @@ class _CreateListModalState extends State<CreateListModal> {
         position += 1;
       }
 
-      await FirebaseFirestore.instance
+      final listRef = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .collection('vocabLists')
@@ -98,7 +98,7 @@ class _CreateListModalState extends State<CreateListModal> {
       });
 
       if (mounted) {
-        Navigator.pop(context);
+        Navigator.pop(context, listRef);
       }
     } catch (e) {
       if (!mounted) return;

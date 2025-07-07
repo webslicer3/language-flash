@@ -219,6 +219,10 @@ class _CopyListModalState extends State<CopyListModal> {
                     _copyList();
                   }
                 },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.blue,
+            foregroundColor: Colors.white,
+          ),
           child: _isLoading
               ? const SizedBox(
                   width: 20,

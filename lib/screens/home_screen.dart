@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/vocab_list_card.dart';
 import '../widgets/create_list_modal.dart';
+import 'list_details_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -312,12 +313,24 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          showModalBottomSheet(
+        onPressed: () async {
+          final result = await showModalBottomSheet<DocumentReference>(
             context: context,
             isScrollControlled: true,
             builder: (context) => const CreateListModal(),
           );
+          
+          if (result != null && mounted) {
+            // Navigate to the newly created list
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => ListDetailsScreen(
+                  listId: result.id,
+                  listTitle: '', // The title will be loaded from Firestore
+                ),
+              ),
+            );
+          }
         },
         child: const Icon(Icons.add),
       ),
