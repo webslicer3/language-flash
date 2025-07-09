@@ -33,7 +33,6 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
   bool _isUploadingImage = false;
   String? _username;
   late TabController _tabController;
-  bool _notificationsEnabled = true;
   final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
 
   @override
@@ -77,7 +76,6 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
         _loadedNativeLanguage = data['nativeLanguage'];
         _profileImageUrl = data['profileImageUrl'];
         _username = data['username'];
-        _notificationsEnabled = data['notificationsEnabled'] ?? true;
       });
     }
   }
@@ -316,35 +314,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                       color: Colors.grey,
                     ),
                   ),
-                // Notification toggle
-                Padding(
-                  padding: const EdgeInsets.only(top: 12.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.notifications_active, color: Colors.blue),
-                      const SizedBox(width: 8),
-                      const Text('Push Notifications', style: TextStyle(fontSize: 16)),
-                      const SizedBox(width: 8),
-                      Switch(
-                        value: _notificationsEnabled,
-                        onChanged: (value) => _setNotificationsEnabled(value),
-                        activeColor: Colors.blue,
-                      ),
-                    ],
-                  ),
-                ),
-                // Test notification button
-                Padding(
-                  padding: const EdgeInsets.only(top: 12.0),
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      print('Test notification button pressed');
-                      await _showTestNotification();
-                    },
-                    child: const Text('Show Test Notification'),
-                  ),
-                ),
+                // Remove Push Notifications switch and Test notification button
               ],
             ),
           ),
@@ -943,14 +913,14 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.check_circle, color: Colors.green, size: 22),
+                        icon: const Icon(Icons.check_circle, color: Colors.green, size: 34), // Increased size
                         tooltip: 'Accept',
                         onPressed: () => _acceptRequest(request),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.cancel, color: Colors.red, size: 22),
+                        icon: const Icon(Icons.cancel, color: Colors.red, size: 34), // Increased size
                         tooltip: 'Decline',
                         onPressed: () => _declineRequest(request),
                         padding: EdgeInsets.zero,
@@ -1052,18 +1022,6 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     }
   }
 
-  Future<void> _setNotificationsEnabled(bool value) async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-    setState(() {
-      _notificationsEnabled = value;
-    });
-    await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .update({'notificationsEnabled': value});
-  }
-
   Future<void> _initLocalNotifications() async {
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -1115,11 +1073,16 @@ class _SettingsPageState extends State<SettingsPage> {
   String? _selectedLearningLanguage;
   String _loadedName = '';
   String _loadedUsername = '';
+  bool _notificationsEnabled = true;
+  bool _dailyReminderEnabled = false;
+  TimeOfDay _dailyReminderTime = const TimeOfDay(hour: 8, minute: 0);
 
   @override
   void initState() {
     super.initState();
     _loadSettings();
+    _loadNotificationSetting();
+    _loadDailyReminderSetting();
   }
 
   Future<void> _loadSettings() async {
@@ -1141,6 +1104,80 @@ class _SettingsPageState extends State<SettingsPage> {
         _loadedUsername = data['username'] ?? '';
       });
     }
+  }
+
+  Future<void> _loadNotificationSetting() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final userDoc = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .get();
+    if (userDoc.exists) {
+      final data = userDoc.data() as Map<String, dynamic>;
+      setState(() {
+        _notificationsEnabled = data['notificationsEnabled'] ?? true;
+      });
+    }
+  }
+
+  Future<void> _loadDailyReminderSetting() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final userDoc = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .get();
+    if (userDoc.exists) {
+      final data = userDoc.data() as Map<String, dynamic>;
+      setState(() {
+        _dailyReminderEnabled = data['dailyReminderEnabled'] ?? false;
+        final timeString = data['dailyReminderTime'] as String?;
+        if (timeString != null && timeString.contains(':')) {
+          final parts = timeString.split(':');
+          final hour = int.tryParse(parts[0]) ?? 8;
+          final minute = int.tryParse(parts[1]) ?? 0;
+          _dailyReminderTime = TimeOfDay(hour: hour, minute: minute);
+        }
+      });
+    }
+  }
+
+  Future<void> _setNotificationsEnabled(bool value) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    setState(() {
+      _notificationsEnabled = value;
+    });
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .update({'notificationsEnabled': value});
+  }
+
+  Future<void> _setDailyReminderEnabled(bool value) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    setState(() {
+      _dailyReminderEnabled = value;
+    });
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .update({'dailyReminderEnabled': value});
+  }
+
+  Future<void> _setDailyReminderTime(TimeOfDay time) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    setState(() {
+      _dailyReminderTime = time;
+    });
+    final timeString = time.hour.toString().padLeft(2, '0') + ':' + time.minute.toString().padLeft(2, '0');
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .update({'dailyReminderTime': timeString});
   }
 
   // Helper to update a single field
@@ -1286,6 +1323,66 @@ class _SettingsPageState extends State<SettingsPage> {
                         setState(() => _showVerbOption = value);
                         _updateUserField('showVerbOption', value);
                       },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Notification Settings Section
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Notification Settings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 16),
+                    // Push Notifications toggle (SwitchListTile for consistency)
+                    SwitchListTile(
+                      title: const Text('Push Notifications'),
+                      value: _notificationsEnabled,
+                      onChanged: (value) => _setNotificationsEnabled(value),
+                      activeColor: Colors.blue,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    const Divider(height: 32),
+                    // Daily Practice Reminder toggle and time selector
+                    SwitchListTile(
+                      title: const Text('Daily Practice Reminder'),
+                      subtitle: Text(_dailyReminderEnabled
+                          ? 'Reminder set for ${_dailyReminderTime.format(context)}'
+                          : 'No daily reminder set'),
+                      value: _dailyReminderEnabled,
+                      onChanged: (value) => _setDailyReminderEnabled(value),
+                      activeColor: Colors.blue,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    if (_dailyReminderEnabled)
+                      Row(
+                        children: [
+                          const Icon(Icons.access_time, color: Colors.blue),
+                          const SizedBox(width: 8),
+                          Text('Reminder Time: ${_dailyReminderTime.format(context)}'),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            onPressed: () async {
+                              final picked = await showTimePicker(
+                                context: context,
+                                initialTime: _dailyReminderTime,
+                              );
+                              if (picked != null) {
+                                _setDailyReminderTime(picked);
+                              }
+                            },
+                            child: const Text('Change'),
+                          ),
+                        ],
+                      ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'You will receive a notification like:\n"Time to practise today! Keep your streak going!"',
+                      style: TextStyle(fontSize: 13, color: Colors.grey),
                     ),
                   ],
                 ),
