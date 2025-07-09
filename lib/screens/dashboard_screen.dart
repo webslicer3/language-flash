@@ -28,19 +28,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     
-    print('DEBUG: Checking profile completeness for user: ${user.uid}');
-    
     try {
       // Wait a bit to ensure Firestore doc is created
       await Future.delayed(const Duration(milliseconds: 500));
       
       final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
       
-      print('DEBUG: Document exists: ${doc.exists}');
-      
       // If document doesn't exist, user needs to complete profile
       if (!doc.exists) {
-        print('DEBUG: Document does not exist, redirecting to profile completion');
         if (mounted) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
@@ -52,14 +47,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       }
       
       final data = doc.data() as Map<String, dynamic>?;
-      print('DEBUG: Document data: $data');
-      
       final username = data?['username'];
-      print('DEBUG: Username from document: $username');
       
       // Check if username is missing or empty
       if (username == null || username.toString().trim().isEmpty) {
-        print('DEBUG: Username is missing or empty, redirecting to profile completion');
         if (mounted) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
@@ -67,8 +58,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           );
         }
-      } else {
-        print('DEBUG: Profile is complete, staying on dashboard');
       }
     } catch (e) {
       print('Error checking profile completeness: $e');
