@@ -14,6 +14,20 @@ import 'services/friend_service.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'dart:io';
 
+// Top-level function to handle background messages
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  // Ensure Firebase is initialized
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  
+  print('Handling a background message: ${message.messageId}');
+  print('Message data: ${message.data}');
+  
+  if (message.notification != null) {
+    print('Background notification: ${message.notification!.title}');
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
@@ -28,6 +42,10 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  
+  // Set the background messaging handler
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+  
   runApp(const MyApp());
 }
 
@@ -128,6 +146,55 @@ class _NotificationGateState extends State<NotificationGate> {
         );
       }
     });
+    
+    // Handle notification taps when app is opened from background
+    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      print('App opened from background notification:  [33m${message.messageId} [0m');
+      print('Message data: ${message.data}');
+      final screen = message.data['screen'];
+      if (screen == 'friendRequests') {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => const ProfileScreen(initialTab: 'requests'),
+          ),
+        );
+      }
+      if (message.notification != null) {
+        print('Notification that opened app: ${message.notification!.title}');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Opened from: ${message.notification!.title}'),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    });
+    
+    // Check if app was opened from a notification when it was terminated
+    final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
+    if (initialMessage != null) {
+      print('App opened from terminated state by notification: ${initialMessage.messageId}');
+      print('Initial message data: ${initialMessage.data}');
+      final screen = initialMessage.data['screen'];
+      if (screen == 'friendRequests') {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => const ProfileScreen(initialTab: 'requests'),
+          ),
+        );
+      }
+      if (initialMessage.notification != null) {
+        print('Initial notification: ${initialMessage.notification!.title}');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Opened from: ${initialMessage.notification!.title}'),
+            backgroundColor: Colors.orange,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
     
     // Listen for token refresh
     FirebaseMessaging.instance.onTokenRefresh.listen((token) {

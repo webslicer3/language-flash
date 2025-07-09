@@ -34,6 +34,10 @@
 	<string>Language Flash may save images to your photo library after editing or selection.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>This app may request access to your photo library to let you choose and upload images.</string>
+	<key>NSUserNotificationAlertUsageDescription</key>
+	<string>This app would like to send you notifications.</string>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>

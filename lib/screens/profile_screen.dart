@@ -12,9 +12,11 @@ import 'friend_requests_screen.dart';
 import '../services/user_service.dart';
 import 'friend_profile_screen.dart';
 import 'auth_screen.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final String? initialTab;
+  const ProfileScreen({super.key, this.initialTab});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -32,12 +34,22 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
   String? _username;
   late TabController _tabController;
   bool _notificationsEnabled = true;
+  final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    // Set initial tab if provided
+    if (widget.initialTab == 'requests') {
+      _tabController.index = 2;
+    } else if (widget.initialTab == 'friends') {
+      _tabController.index = 1;
+    } else {
+      _tabController.index = 0;
+    }
     _loadUserData();
+    _initLocalNotifications();
   }
 
   @override
@@ -320,6 +332,17 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                         activeColor: Colors.blue,
                       ),
                     ],
+                  ),
+                ),
+                // Test notification button
+                Padding(
+                  padding: const EdgeInsets.only(top: 12.0),
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      print('Test notification button pressed');
+                      await _showTestNotification();
+                    },
+                    child: const Text('Show Test Notification'),
                   ),
                 ),
               ],
@@ -1039,6 +1062,40 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
         .collection('users')
         .doc(user.uid)
         .update({'notificationsEnabled': value});
+  }
+
+  Future<void> _initLocalNotifications() async {
+    const AndroidInitializationSettings initializationSettingsAndroid =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
+    final DarwinInitializationSettings initializationSettingsIOS =
+        DarwinInitializationSettings();
+    final InitializationSettings initializationSettings = InitializationSettings(
+      android: initializationSettingsAndroid,
+      iOS: initializationSettingsIOS,
+    );
+    await flutterLocalNotificationsPlugin.initialize(initializationSettings);
+  }
+
+  Future<void> _showTestNotification() async {
+    print('Attempting to show local notification');
+    const AndroidNotificationDetails androidPlatformChannelSpecifics =
+        AndroidNotificationDetails('test_channel', 'Test Channel',
+            channelDescription: 'Channel for test notifications',
+            importance: Importance.max,
+            priority: Priority.high,
+            showWhen: false);
+    const DarwinNotificationDetails iosPlatformChannelSpecifics =
+        DarwinNotificationDetails();
+    const NotificationDetails platformChannelSpecifics = NotificationDetails(
+      android: androidPlatformChannelSpecifics,
+      iOS: iosPlatformChannelSpecifics,
+    );
+    await flutterLocalNotificationsPlugin.show(
+      0,
+      'Test Notification',
+      'This is a test notification from the app!',
+      platformChannelSpecifics,
+    );
   }
 }
 
