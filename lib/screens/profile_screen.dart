@@ -31,6 +31,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
   bool _isUploadingImage = false;
   String? _username;
   late TabController _tabController;
+  bool _notificationsEnabled = true;
 
   @override
   void initState() {
@@ -64,6 +65,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
         _loadedNativeLanguage = data['nativeLanguage'];
         _profileImageUrl = data['profileImageUrl'];
         _username = data['username'];
+        _notificationsEnabled = data['notificationsEnabled'] ?? true;
       });
     }
   }
@@ -302,6 +304,24 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                       color: Colors.grey,
                     ),
                   ),
+                // Notification toggle
+                Padding(
+                  padding: const EdgeInsets.only(top: 12.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.notifications_active, color: Colors.blue),
+                      const SizedBox(width: 8),
+                      const Text('Push Notifications', style: TextStyle(fontSize: 16)),
+                      const SizedBox(width: 8),
+                      Switch(
+                        value: _notificationsEnabled,
+                        onChanged: (value) => _setNotificationsEnabled(value),
+                        activeColor: Colors.blue,
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -1007,6 +1027,18 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
         ),
       );
     }
+  }
+
+  Future<void> _setNotificationsEnabled(bool value) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    setState(() {
+      _notificationsEnabled = value;
+    });
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .update({'notificationsEnabled': value});
   }
 }
 
