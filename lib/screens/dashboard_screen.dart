@@ -4,11 +4,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'list_details_screen.dart';
 import 'home_screen.dart';
-import '../widgets/vocab_list_card.dart';
-import '../widgets/create_list_modal.dart';
 import '../widgets/friend_activity_widget.dart';
 import 'package:languageflash/services/user_service.dart';
 import 'profile_completion_screen.dart';
+import 'profile_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -22,6 +21,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _checkProfileAndRedirect();
+    _checkReminderPrompt();
   }
 
   Future<void> _checkProfileAndRedirect() async {
@@ -76,6 +76,201 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() {}); // Triggers FutureBuilders to reload
   }
 
+  Future<void> _checkReminderPrompt() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      // Get user data to check if they have a reminder set
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+
+      if (!userDoc.exists) return;
+
+      final data = userDoc.data() as Map<String, dynamic>;
+      final hasReminderTime = data['dailyReminderTime'] != null;
+
+      // If user already has a reminder set, don't show prompt
+      if (hasReminderTime) return;
+
+      // Check if we should show the prompt (every 3 days)
+      final prefs = await SharedPreferences.getInstance();
+      final lastPromptDate = prefs.getString('lastReminderPromptDate');
+      final today = DateTime.now().toIso8601String().split('T')[0]; // YYYY-MM-DD format
+
+      if (lastPromptDate != null) {
+        final lastDate = DateTime.parse(lastPromptDate);
+        final currentDate = DateTime.parse(today);
+        final daysDifference = currentDate.difference(lastDate).inDays;
+
+        // Only show prompt if it's been at least 3 days since last prompt
+        if (daysDifference < 3) return;
+      }
+
+      // Show the reminder prompt
+      if (mounted) {
+        _showReminderPrompt();
+      }
+
+      // Update the last prompt date
+      await prefs.setString('lastReminderPromptDate', today);
+    } catch (e) {
+      print('Error checking reminder prompt: $e');
+    }
+  }
+
+  // Method to manually trigger the reminder prompt for testing
+  Future<void> _testReminderPrompt() async {
+    _showReminderPrompt();
+  }
+
+    void _showReminderPrompt() {
+    TimeOfDay selectedTime = const TimeOfDay(hour: 8, minute: 0);
+    
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: Row(
+                children: [
+                  const Icon(Icons.notifications_active, color: Colors.blue, size: 28),
+                  const SizedBox(width: 8),
+                  const Text('Stay on Track!', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Set a daily practice reminder to keep your learning streak going!',
+                    style: TextStyle(fontSize: 16),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const Icon(Icons.access_time, color: Colors.blue, size: 20),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Reminder time: ${selectedTime.format(context)}',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: selectedTime,
+                        builder: (context, child) {
+                          return MediaQuery(
+                            data: MediaQuery.of(context).copyWith(
+                              alwaysUse24HourFormat: true,
+                            ),
+                            child: child!,
+                          );
+                        },
+                      );
+                      if (picked != null) {
+                        // Round to nearest 10 minutes
+                        final minute = (picked.minute / 10).round() * 10;
+                        final adjustedTime = TimeOfDay(
+                          hour: minute == 60 ? picked.hour + 1 : picked.hour,
+                          minute: minute == 60 ? 0 : minute,
+                        );
+                        setState(() {
+                          selectedTime = adjustedTime;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.edit, size: 16),
+                    label: const Text('Change Time'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.grey[200],
+                      foregroundColor: Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'You\'ll get a friendly nudge at your chosen time to practise your vocabulary.',
+                    style: TextStyle(fontSize: 14, color: Colors.grey),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text(
+                    'Not now',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    // Save the reminder settings
+                    final user = FirebaseAuth.instance.currentUser;
+                    if (user != null) {
+                      try {
+                        final timeString = '${selectedTime.hour.toString().padLeft(2, '0')}:${selectedTime.minute.toString().padLeft(2, '0')}';
+                        await FirebaseFirestore.instance
+                            .collection('users')
+                            .doc(user.uid)
+                            .update({
+                          'dailyReminderEnabled': true,
+                          'dailyReminderTime': timeString,
+                        });
+                        
+                        if (context.mounted) {
+                          Navigator.of(context).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Daily reminder set for ${selectedTime.format(context)}!'),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        print('Error setting reminder: $e');
+                        if (context.mounted) {
+                          Navigator.of(context).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Error setting reminder. Please try again.'),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
+                      }
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: const Text('Set Reminder'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   Future<int> _fetchWordsPractisedToday() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return 0;
@@ -107,6 +302,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
+        actions: [
+          // Temporary test button - remove this in production
+          IconButton(
+            icon: const Icon(Icons.notifications),
+            onPressed: _testReminderPrompt,
+            tooltip: 'Test Reminder Prompt',
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: _refreshAll,

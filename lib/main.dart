@@ -158,6 +158,14 @@ class _NotificationGateState extends State<NotificationGate> {
             builder: (context) => const ProfileScreen(initialTab: 'requests'),
           ),
         );
+      } else if (screen == 'practice') {
+        // Navigate to dashboard for practice reminders
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (context) => const MainScreen(),
+          ),
+          (route) => false,
+        );
       }
       if (message.notification != null) {
         print('Notification that opened app: ${message.notification!.title}');
@@ -182,6 +190,14 @@ class _NotificationGateState extends State<NotificationGate> {
           MaterialPageRoute(
             builder: (context) => const ProfileScreen(initialTab: 'requests'),
           ),
+        );
+      } else if (screen == 'practice') {
+        // Navigate to dashboard for practice reminders
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (context) => const MainScreen(),
+          ),
+          (route) => false,
         );
       }
       if (initialMessage.notification != null) {

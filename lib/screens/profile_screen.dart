@@ -1370,9 +1370,23 @@ class _SettingsPageState extends State<SettingsPage> {
                               final picked = await showTimePicker(
                                 context: context,
                                 initialTime: _dailyReminderTime,
+                                builder: (context, child) {
+                                  return MediaQuery(
+                                    data: MediaQuery.of(context).copyWith(
+                                      alwaysUse24HourFormat: true,
+                                    ),
+                                    child: child!,
+                                  );
+                                },
                               );
                               if (picked != null) {
-                                _setDailyReminderTime(picked);
+                                // Round to nearest 10 minutes
+                                final minute = (picked.minute / 10).round() * 10;
+                                final adjustedTime = TimeOfDay(
+                                  hour: minute == 60 ? picked.hour + 1 : picked.hour,
+                                  minute: minute == 60 ? 0 : minute,
+                                );
+                                _setDailyReminderTime(adjustedTime);
                               }
                             },
                             child: const Text('Change'),
@@ -1381,7 +1395,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     const SizedBox(height: 8),
                     const Text(
-                      'You will receive a notification like:\n"Time to practise today! Keep your streak going!"',
+                      'You will receive a notification like:\n"Time to practise today! Keep your streak going!"\n\nNote: Reminder times are set in 10-minute intervals.',
                       style: TextStyle(fontSize: 13, color: Colors.grey),
                     ),
                   ],
