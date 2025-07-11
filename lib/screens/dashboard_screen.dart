@@ -8,6 +8,7 @@ import '../widgets/friend_activity_widget.dart';
 import 'package:languageflash/services/user_service.dart';
 import 'profile_completion_screen.dart';
 import 'profile_screen.dart';
+import 'dart:ui';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -222,13 +223,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     final user = FirebaseAuth.instance.currentUser;
                     if (user != null) {
                       try {
-                        final timeString = '${selectedTime.hour.toString().padLeft(2, '0')}:${selectedTime.minute.toString().padLeft(2, '0')}';
+                        final utcTimeString = timeOfDayToUtcString(selectedTime);
                         await FirebaseFirestore.instance
                             .collection('users')
                             .doc(user.uid)
                             .update({
                           'dailyReminderEnabled': true,
-                          'dailyReminderTime': timeString,
+                          'dailyReminderTime': utcTimeString,
                         });
                         
                         if (context.mounted) {
@@ -606,6 +607,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
         print('Error calculating streak: $e');
         return 0;
     }
+  }
+
+  // Helper: Convert local TimeOfDay to UTC HH:mm string
+  String timeOfDayToUtcString(TimeOfDay localTime) {
+    final now = DateTime.now();
+    final localDateTime = DateTime(now.year, now.month, now.day, localTime.hour, localTime.minute);
+    final utcDateTime = localDateTime.toUtc();
+    return utcDateTime.hour.toString().padLeft(2, '0') + ':' + utcDateTime.minute.toString().padLeft(2, '0');
+  }
+
+  // Helper: Convert UTC HH:mm string to local TimeOfDay
+  TimeOfDay utcStringToLocalTimeOfDay(String utcString) {
+    final now = DateTime.now();
+    final parts = utcString.split(':');
+    final utcDateTime = DateTime.utc(now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
+    final localDateTime = utcDateTime.toLocal();
+    return TimeOfDay(hour: localDateTime.hour, minute: localDateTime.minute);
   }
 }
 

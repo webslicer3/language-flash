@@ -13,6 +13,7 @@ import '../services/user_service.dart';
 import 'friend_profile_screen.dart';
 import 'auth_screen.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'dart:ui';
 
 class ProfileScreen extends StatefulWidget {
   final String? initialTab;
@@ -1134,10 +1135,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _dailyReminderEnabled = data['dailyReminderEnabled'] ?? false;
         final timeString = data['dailyReminderTime'] as String?;
         if (timeString != null && timeString.contains(':')) {
-          final parts = timeString.split(':');
-          final hour = int.tryParse(parts[0]) ?? 8;
-          final minute = int.tryParse(parts[1]) ?? 0;
-          _dailyReminderTime = TimeOfDay(hour: hour, minute: minute);
+          _dailyReminderTime = utcStringToLocalTimeOfDay(timeString);
         }
       });
     }
@@ -1173,11 +1171,11 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() {
       _dailyReminderTime = time;
     });
-    final timeString = time.hour.toString().padLeft(2, '0') + ':' + time.minute.toString().padLeft(2, '0');
+    final utcTimeString = timeOfDayToUtcString(time);
     await FirebaseFirestore.instance
         .collection('users')
         .doc(user.uid)
-        .update({'dailyReminderTime': timeString});
+        .update({'dailyReminderTime': utcTimeString});
   }
 
   // Helper to update a single field
@@ -1458,6 +1456,23 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
     );
+  }
+
+  // Helper: Convert local TimeOfDay to UTC HH:mm string
+  String timeOfDayToUtcString(TimeOfDay localTime) {
+    final now = DateTime.now();
+    final localDateTime = DateTime(now.year, now.month, now.day, localTime.hour, localTime.minute);
+    final utcDateTime = localDateTime.toUtc();
+    return utcDateTime.hour.toString().padLeft(2, '0') + ':' + utcDateTime.minute.toString().padLeft(2, '0');
+  }
+
+  // Helper: Convert UTC HH:mm string to local TimeOfDay
+  TimeOfDay utcStringToLocalTimeOfDay(String utcString) {
+    final now = DateTime.now();
+    final parts = utcString.split(':');
+    final utcDateTime = DateTime.utc(now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
+    final localDateTime = utcDateTime.toLocal();
+    return TimeOfDay(hour: localDateTime.hour, minute: localDateTime.minute);
   }
 }
 

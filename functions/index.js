@@ -63,16 +63,19 @@ exports.notifyFriendRequest = onDocumentCreated({
 // Scheduled function to send daily practice reminders
 exports.sendDailyPracticeReminders = onSchedule(
   {
-    schedule: 'every 10 minutes',
+    schedule: '*/10 * * * *',
     region: 'europe-west1',
-    timeZone: 'Europe/London',
+    timeZone: 'Etc/UTC', // Use UTC for everything
   },
   async (event) => {
     const now = new Date();
-    const currentHour = now.getHours();
-    const currentMinute = now.getMinutes();
+    // Use UTC hours and minutes
+    const currentHour = now.getUTCHours();
+    const currentMinute = now.getUTCMinutes();
+    console.log(`🕐 Function triggered at: ${now.toISOString()} (UTC)`);
+    console.log(`🕐 Current UTC hour: ${currentHour}, Current UTC minute: ${currentMinute}`);
     
-    // Create a set of all times in the last 10 minutes
+    // Create a set of all times in the last 10 minutes (UTC)
     const reminderTimes = [];
     for (let i = 0; i < 10; i++) {
       const minutesAgo = currentMinute - i;
@@ -90,14 +93,14 @@ exports.sendDailyPracticeReminders = onSchedule(
       }
     }
     
-    console.log(`Checking for reminders in the last 10 minutes: ${reminderTimes.join(', ')}`);
+    console.log(`🔍 Checking for reminders in the last 10 minutes (UTC): ${reminderTimes.join(', ')}`);
 
     const usersRef = getFirestore().collection('users');
     const snapshot = await usersRef
       .where('dailyReminderEnabled', '==', true)
       .get();
 
-    console.log(`Found ${snapshot.docs.length} users with daily reminders enabled`);
+    console.log(`👥 Found ${snapshot.docs.length} users with daily reminders enabled`);
 
     for (const doc of snapshot.docs) {
       const data = doc.data();
@@ -105,7 +108,10 @@ exports.sendDailyPracticeReminders = onSchedule(
       const fcmToken = data.fcmToken;
       const streak = data.dailyStreak || 0;
 
-      console.log(`Checking user ${doc.id}: reminderTime=${reminderTime}, fcmToken=${fcmToken ? 'present' : 'missing'}`);
+      console.log(`\n👤 Checking user ${doc.id}:`);
+      console.log(`   - reminderTime (UTC): ${reminderTime}`);
+      console.log(`   - fcmToken: ${fcmToken ? 'present' : 'missing'}`);
+      console.log(`   - streak: ${streak}`);
 
       if (
         reminderTime &&
@@ -113,7 +119,7 @@ exports.sendDailyPracticeReminders = onSchedule(
         reminderTime.length === 5 &&
         reminderTimes.includes(reminderTime.substring(0, 5))
       ) {
-        console.log(`MATCH! User ${doc.id} has reminder set for ${reminderTime} which is in our time range`);
+        console.log(`✅ MATCH! User ${doc.id} has reminder set for ${reminderTime} (UTC) which is in our time range`);
         
         const message = {
           notification: {
@@ -128,22 +134,24 @@ exports.sendDailyPracticeReminders = onSchedule(
 
         try {
           await getMessaging().send(message);
-          console.log(`✅ SUCCESS: Sent daily reminder to user ${doc.id} at ${reminderTime}`);
+          console.log(`✅ SUCCESS: Sent daily reminder to user ${doc.id} at ${reminderTime} (UTC)`);
         } catch (error) {
           console.error(`❌ ERROR: Failed to send reminder to user ${doc.id}:`, error);
         }
       } else {
         if (!reminderTime) {
-          console.log(`User ${doc.id}: No reminder time set`);
+          console.log(`❌ User ${doc.id}: No reminder time set`);
         } else if (!fcmToken) {
-          console.log(`User ${doc.id}: No FCM token`);
+          console.log(`❌ User ${doc.id}: No FCM token`);
         } else if (reminderTime.length !== 5) {
-          console.log(`User ${doc.id}: Invalid reminder time format: ${reminderTime}`);
+          console.log(`❌ User ${doc.id}: Invalid reminder time format: ${reminderTime}`);
         } else if (!reminderTimes.includes(reminderTime.substring(0, 5))) {
-          console.log(`User ${doc.id}: Reminder time ${reminderTime} not in range ${reminderTimes.join(', ')}`);
+          console.log(`❌ User ${doc.id}: Reminder time ${reminderTime} (UTC) not in range ${reminderTimes.join(', ')}`);
         }
       }
     }
+    
+    console.log(`\n🏁 Function completed at: ${new Date().toISOString()} (UTC)`);
   }
 );
 
