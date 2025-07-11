@@ -106,7 +106,37 @@ exports.sendDailyPracticeReminders = onSchedule(
       const data = doc.data();
       const reminderTime = data.dailyReminderTime;
       const fcmToken = data.fcmToken;
-      const streak = data.dailyStreak || 0;
+      // Calculate streak from activityDates
+      let streak = 0;
+      const activityDates = data.activityDates || [];
+      if (Array.isArray(activityDates) && activityDates.length > 0) {
+        // Convert to sorted list of unique dates (YYYY-MM-DD)
+        const dateList = Array.from(new Set(activityDates)).map(d => new Date(d.split('T')[0])).sort((a, b) => a - b);
+        if (dateList.length > 0) {
+          const today = new Date();
+          today.setUTCHours(0,0,0,0);
+          const yesterday = new Date(today);
+          yesterday.setUTCDate(today.getUTCDate() - 1);
+          let lastPracticeDay = dateList[dateList.length - 1];
+          // If last practice was before yesterday, streak is 0
+          if (lastPracticeDay < yesterday) {
+            streak = 0;
+          } else {
+            streak = 1;
+            for (let i = dateList.length - 2; i >= 0; i--) {
+              const currentDay = dateList[i];
+              const expectedPreviousDay = new Date(lastPracticeDay);
+              expectedPreviousDay.setUTCDate(lastPracticeDay.getUTCDate() - 1);
+              if (currentDay.getTime() === expectedPreviousDay.getTime()) {
+                streak++;
+                lastPracticeDay = currentDay;
+              } else {
+                break;
+              }
+            }
+          }
+        }
+      }
 
       console.log(`\n👤 Checking user ${doc.id}:`);
       console.log(`   - reminderTime (UTC): ${reminderTime}`);
