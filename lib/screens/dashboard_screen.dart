@@ -122,10 +122,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  // Method to manually trigger the reminder prompt for testing
-  Future<void> _testReminderPrompt() async {
-    _showReminderPrompt();
-  }
+
 
     void _showReminderPrompt() {
     TimeOfDay selectedTime = const TimeOfDay(hour: 8, minute: 0);
@@ -303,14 +300,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
-        actions: [
-          // Temporary test button - remove this in production
-          IconButton(
-            icon: const Icon(Icons.notifications),
-            onPressed: _testReminderPrompt,
-            tooltip: 'Test Reminder Prompt',
-          ),
-        ],
+        actions: [],
       ),
       body: RefreshIndicator(
         onRefresh: _refreshAll,

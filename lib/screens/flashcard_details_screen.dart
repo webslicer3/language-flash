@@ -260,6 +260,19 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
     }
   }
 
+  bool _shouldShowTranslation() {
+    if (_displayMode == 'Random') {
+      // For random mode, use the current word's hash to determine display consistently
+      final wordHash = currentWord?['word']?.hashCode ?? 0;
+      return (_isShowingFront && wordHash % 2 == 0) || (!_isShowingFront && wordHash % 2 == 1);
+    } else if (_displayMode == 'Word First') {
+      return _isShowingFront;
+    } else if (_displayMode == 'Translation First') {
+      return !_isShowingFront;
+    }
+    return _isShowingFront; // Default fallback
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -569,7 +582,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                     mainAxisAlignment: MainAxisAlignment.center,
                                                     children: [
                                                       if (currentWord?['isVerb'] ?? false)
-                                                        ((_isShowingFront && _displayMode == 'Word First') || (!_isShowingFront && _displayMode == 'Translation First'))
+                                                        _shouldShowTranslation()
                                                           // Front: translation only
                                                           ? Text(
                                                               currentWord?['translation'] ?? '',
@@ -591,7 +604,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                                 _buildTenseColumn('Future', currentWord?['future']),
                                                               ],
                                                             )
-                                                      else if ((_isShowingFront && _displayMode == 'Word First') || (!_isShowingFront && _displayMode == 'Translation First'))
+                                                      else if (_shouldShowTranslation())
                                                         Text(
                                                           currentWord?['word'] ?? '',
                                                           style: const TextStyle(
