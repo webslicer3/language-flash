@@ -137,11 +137,11 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
           .doc(widget.listId)
           .collection('words')
           .add(wordData);
-
-      widget.onWordAdded?.call();
       
       if (widget.addMultiple) {
         _resetForm();
+        // Call onWordAdded after the form has reset
+        widget.onWordAdded?.call();
       } else {
         widget.onComplete?.call();
       }

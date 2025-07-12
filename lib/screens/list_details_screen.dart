@@ -111,23 +111,58 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
     }
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom([double extraPadding = 50]) {
     // Wait for the next frame to ensure the widget is laid out
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
-      
+
       // Calculate the maximum scroll extent
       final maxScroll = _scrollController.position.maxScrollExtent;
-      final currentScroll = _scrollController.offset;
-      final screenHeight = MediaQuery.of(context).size.height;
-      
-      // Scroll to the bottom with some padding
+
+      // Scroll to the bottom with some configurable padding
       _scrollController.animateTo(
-        maxScroll + 100, // Add some padding to ensure we're at the bottom
+        maxScroll + extraPadding,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
     });
+  }
+
+  /// Smoothly scrolls so that the InlineAddWord form (identified by [_addWordKey])
+  /// is fully visible. This uses [Scrollable.ensureVisible] which guarantees the
+  /// widget is brought into the viewport (more reliable than animating to
+  /// `maxScrollExtent`).
+  void _scrollToAddWordForm() {
+    void tryScroll([int attempts = 0]) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _addWordKey.currentContext;
+        print('Scroll attempt $attempts: context is ${ctx != null ? 'available' : 'null'}');
+        if (ctx != null) {
+          Scrollable.ensureVisible(
+            ctx,
+            alignment: 1.0,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+          print('ensureVisible called');
+        } else if (attempts < 3) {
+          // Try again next frame (widget might not be attached yet)
+          tryScroll(attempts + 1);
+        } else {
+          // Fallback: just scroll to bottom if we can't find the widget
+          print('Falling back to scroll to bottom');
+          if (_scrollController.hasClients) {
+            _scrollController.animateTo(
+              _scrollController.position.maxScrollExtent + 100,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
+            );
+          }
+        }
+      });
+    }
+
+    tryScroll();
   }
 
   @override
@@ -775,7 +810,16 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                           _isAddingWord = true;
                           _addMultiple = false;
                         });
-                        _scrollToBottom();
+                        // Simple scroll to bottom - the form will be at the bottom
+                        Future.delayed(const Duration(milliseconds: 100), () {
+                          if (mounted && _scrollController.hasClients) {
+                            _scrollController.animateTo(
+                              _scrollController.position.maxScrollExtent + 200,
+                              duration: const Duration(milliseconds: 300),
+                              curve: Curves.easeOut,
+                            );
+                          }
+                        });
                       },
                       icon: const Icon(Icons.add),
                       label: const Text('Add Word'),
@@ -838,8 +882,17 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                                   addMultiple: _addMultiple,
                                   onWordAdded: () {
                                     if (_addMultiple) {
-                                      _scrollToBottom();
-                                    }
+                                       // 100ms delay then scroll to bottom
+                                       Future.delayed(const Duration(milliseconds: 100), () {
+                                         if (mounted) {
+                                           _scrollController.animateTo(
+                                             _scrollController.position.maxScrollExtent + 50,
+                                             duration: const Duration(milliseconds: 200),
+                                             curve: Curves.easeOut,
+                                           );
+                                         }
+                                       });
+                                     }
                                   },
                                 ),
                                 if (_isAddingWord) Padding(
