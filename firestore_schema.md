@@ -113,7 +113,7 @@ This schema supports vocab lists, flashcards (including verbs with tense support
 | sourceListId   | string    | ID of the vocab list it came from        |
 | language       | string    | Human-readable language name (e.g., "Greek") |
 | languageCode   | string    | ISO 639-1 code (e.g., "el")              |
-| ease           | number    | Ease factor for spaced repetition        |
+
 | interval       | number    | Review interval in days                  |
 | dueDate        | timestamp | When it's next due                       |
 | lastReviewed   | timestamp | When it was last reviewed                |

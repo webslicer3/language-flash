@@ -210,7 +210,6 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
         batch.set(doc, {
           ...word,
           'createdAt': FieldValue.serverTimestamp(),
-          'ease': 0.5, // Default ease factor
           'hardness': 10, // Default hardness value
         });
       }

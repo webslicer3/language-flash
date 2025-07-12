@@ -893,18 +893,40 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                                   addMultiple: _addMultiple,
                                   onWordAdded: () {
                                     if (_addMultiple) {
+                                       print('=== ADD MULTIPLE DEBUG ===');
+                                       print('Current scroll position: ${_scrollController.offset}');
+                                       print('Max scroll extent: ${_scrollController.position.maxScrollExtent}');
+                                       print('Target scroll: ${_scrollController.position.maxScrollExtent + 50}');
+                                       
                                        // 100ms delay then scroll to bottom
                                        Future.delayed(const Duration(milliseconds: 100), () {
                                          if (mounted) {
+                                           print('After 100ms delay:');
+                                           print('  Current scroll position: ${_scrollController.offset}');
+                                           print('  Max scroll extent: ${_scrollController.position.maxScrollExtent}');
+                                           print('  New target scroll: ${_scrollController.position.maxScrollExtent + 50}');
+                                           
                                            _scrollController.animateTo(
                                              _scrollController.position.maxScrollExtent + 50,
                                              duration: const Duration(milliseconds: 200),
                                              curve: Curves.easeOut,
-                                           );
+                                           ).then((_) {
+                                             print('Scroll animation completed');
+                                             print('  Final scroll position: ${_scrollController.offset}');
+                                             
+                                             // Refocus the word field after scroll completes
+                                             Future.delayed(const Duration(milliseconds: 150), () {
+                                               if (mounted) {
+                                                 print('Refocusing word field after scroll');
+                                                 // Trigger a rebuild to refocus the word field
+                                                 setState(() {});
+                                               }
+                                             });
+                                           });
                                          }
                                        });
                                      }
-                                  },
+                                   },
                                 ),
                                 if (_isAddingWord) Padding(
                                   padding: const EdgeInsets.only(right: 16, top: 4),

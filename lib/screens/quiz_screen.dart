@@ -88,11 +88,11 @@ class _QuizScreenState extends State<QuizScreen> {
           break;
         case WordSortOption.easiestFirst:
           _words.sort((a, b) =>
-              (a.data()['ease'] ?? 0).compareTo(b.data()['ease'] ?? 0));
+              (a.data()['hardness'] ?? 10).compareTo(b.data()['hardness'] ?? 10));
           break;
         case WordSortOption.hardestFirst:
           _words.sort((a, b) =>
-              (b.data()['ease'] ?? 0).compareTo(a.data()['ease'] ?? 0));
+              (b.data()['hardness'] ?? 10).compareTo(a.data()['hardness'] ?? 10));
           break;
         case WordSortOption.random:
           _words.shuffle();

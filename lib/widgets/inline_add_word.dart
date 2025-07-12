@@ -35,6 +35,12 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
   bool _showVerbOption = false;
   bool _isVerb = false;
 
+  // Method to refocus the word field
+  void refocusWordField() {
+    print('Refocusing word field via method call');
+    _wordFocusNode.requestFocus();
+  }
+
   @override
   bool get wantKeepAlive => true;
 
@@ -48,6 +54,21 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
         _wordFocusNode.requestFocus();
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(InlineAddWord oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Refocus the word field when widget updates (for multiple add mode)
+    if (widget.addMultiple) {
+      print('Widget updated in multiple mode - checking if should refocus');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _wordController.text.isEmpty) {
+          print('Refocusing word field after widget update');
+          _wordFocusNode.requestFocus();
+        }
+      });
+    }
   }
 
   Future<void> _loadUserSettings() async {
@@ -93,12 +114,20 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
   }
 
   void _resetForm() {
+    print('=== FORM RESET DEBUG ===');
+    print('Form being reset - clearing all controllers');
     _wordController.clear();
     _translationController.clear();
     _pastController.clear();
     _presentController.clear();
     _futureController.clear();
     _isVerb = false;
+    
+    // Remove focus to prevent layout issues during scroll
+    _wordFocusNode.unfocus();
+    print('Focus removed from word field');
+    
+    print('Form reset complete');
   }
 
   Future<void> _submitForm() async {
@@ -116,7 +145,6 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
         'word': _wordController.text.trim(),
         'translation': _translationController.text.trim(),
         'createdAt': FieldValue.serverTimestamp(),
-        'ease': 2.5,
         'hardness': 10,
       };
 
