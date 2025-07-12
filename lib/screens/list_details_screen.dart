@@ -811,13 +811,24 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                           _addMultiple = false;
                         });
                         // Simple scroll to bottom - the form will be at the bottom
-                        Future.delayed(const Duration(milliseconds: 100), () {
+                        Future.delayed(const Duration(milliseconds: 200), () {
                           if (mounted && _scrollController.hasClients) {
-                            _scrollController.animateTo(
-                              _scrollController.position.maxScrollExtent + 200,
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeOut,
-                            );
+                            // Recalculate after the form has been built
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              final currentScroll = _scrollController.offset;
+                              final maxScroll = _scrollController.position.maxScrollExtent;
+                              final targetScroll = maxScroll + 300;
+                              print('Add Word scroll debug:');
+                              print('  Current scroll: $currentScroll');
+                              print('  Max scroll extent: $maxScroll');
+                              print('  Target scroll: $targetScroll');
+                              print('  Scroll distance: ${targetScroll - currentScroll}');
+                              _scrollController.animateTo(
+                                targetScroll,
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeOut,
+                              );
+                            });
                           }
                         });
                       },
