@@ -51,6 +51,8 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
 
   late String _currentUserId;
   final TextEditingController _searchController = TextEditingController();
+  bool _isAdmin = false;
+  bool _isListStarred = false;
 
   @override
   void initState() {
@@ -60,6 +62,8 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
     _listTitle = widget.listTitle;
     _titleController.text = _listTitle;
     _loadListPrivacy();
+    _checkAdminStatus();
+    _checkListStarredStatus();
     _searchController.addListener(() {
       setState(() {});
     });
@@ -80,6 +84,90 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       setState(() {
         _privacy = (doc.data()?['privacy'] ?? 'private') as String;
       });
+    }
+  }
+
+  Future<void> _checkAdminStatus() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    
+    try {
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+      
+      if (userDoc.exists) {
+        final data = userDoc.data() as Map<String, dynamic>;
+        setState(() {
+          _isAdmin = (data['type'] == 'admin');
+        });
+      }
+    } catch (e) {
+      print('Error checking admin status: $e');
+    }
+  }
+
+  Future<void> _checkListStarredStatus() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    
+    try {
+      final ownerId = widget.userId ?? user.uid;
+      final listDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(ownerId)
+          .collection('vocabLists')
+          .doc(widget.listId)
+          .get();
+      
+      if (listDoc.exists) {
+        final data = listDoc.data() as Map<String, dynamic>;
+        setState(() {
+          _isListStarred = (data['suggested_list'] == true);
+        });
+      }
+    } catch (e) {
+      print('Error checking list starred status: $e');
+    }
+  }
+
+  Future<void> _toggleListStarred() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    
+    try {
+      final ownerId = widget.userId ?? user.uid;
+      final newStarredStatus = !_isListStarred;
+      
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(ownerId)
+          .collection('vocabLists')
+          .doc(widget.listId)
+          .update({
+        'suggested_list': newStarredStatus,
+      });
+      
+      setState(() {
+        _isListStarred = newStarredStatus;
+      });
+      
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(newStarredStatus ? 'List starred as suggested!' : 'List unstarred'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error updating list: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -570,6 +658,10 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert, color: Colors.white),
               onSelected: (value) async {
+                if (value == 'toggle_star') {
+                  _toggleListStarred();
+                  return;
+                }
                 if (value == 'change_privacy') {
                   final newPrivacy = await showDialog<String>(
                     context: context,
@@ -705,6 +797,11 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                 }
               },
               itemBuilder: (context) => [
+                if (_isAdmin)
+                  PopupMenuItem(
+                    value: 'toggle_star',
+                    child: Text(_isListStarred ? 'Unstar List' : 'Star List'),
+                  ),
                 if (isOwnList)
                   const PopupMenuItem(
                     value: 'change_privacy',

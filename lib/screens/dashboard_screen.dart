@@ -500,13 +500,67 @@ class _DashboardScreenState extends State<DashboardScreen> {
               // Suggested community lists full width
               _SectionCard(
                 title: 'Suggested community lists',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    _CommunityListRow(flag: '🇬🇷', language: 'Greek', detail: 'Basic Phrases'),
-                    SizedBox(height: 8),
-                    _CommunityListRow(flag: '🇪🇸', language: 'Spanish', detail: 'At the airport'),
-                  ],
+                child: FutureBuilder<String?>(
+                  future: _getUserLearningLanguage(),
+                  builder: (context, languageSnapshot) {
+                    if (!languageSnapshot.hasData || languageSnapshot.data == null) {
+                      return const Text('Loading...', style: TextStyle(fontSize: 16, color: Colors.black54));
+                    }
+                    
+                    final learningLanguage = languageSnapshot.data!;
+                    
+                    return StreamBuilder<QuerySnapshot>(
+                      stream: _getSuggestedListsStream(learningLanguage),
+                      builder: (context, snapshot) {
+                        print('DEBUG: StreamBuilder state - hasError: ${snapshot.hasError}, hasData: ${snapshot.hasData}, error: ${snapshot.error}');
+                        
+                        if (snapshot.hasError) {
+                          print('DEBUG: StreamBuilder error: ${snapshot.error}');
+                          return Text('Error loading suggested lists: ${snapshot.error}', style: const TextStyle(fontSize: 16, color: Colors.red));
+                        }
+                        
+                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                          print('DEBUG: No suggested lists found for language: $learningLanguage');
+                          return const Text('No suggested lists available for your learning language', style: TextStyle(fontSize: 16, color: Colors.black54));
+                        }
+                        
+                        print('DEBUG: Found ${snapshot.data!.docs.length} suggested lists');
+                        
+                        final docs = snapshot.data!.docs;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: docs.take(3).map((doc) {
+                            final data = doc.data() as Map<String, dynamic>;
+                            final title = data['title'] ?? 'Untitled';
+                            final language = data['language'] ?? '';
+                            final flag = _languageFlag(language);
+                            
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8.0),
+                              child: GestureDetector(
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (context) => ListDetailsScreen(
+                                        listId: doc.id,
+                                        listTitle: title,
+                                        userId: doc.reference.parent.parent?.id,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: _CommunityListRow(
+                                  flag: flag,
+                                  language: language,
+                                  detail: title,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        );
+                      },
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 16),
@@ -614,6 +668,60 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final utcDateTime = DateTime.utc(now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
     final localDateTime = utcDateTime.toLocal();
     return TimeOfDay(hour: localDateTime.hour, minute: localDateTime.minute);
+  }
+
+  // Helper: Get user's learning language
+  Future<String?> _getUserLearningLanguage() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      print('DEBUG: No authenticated user');
+      return null;
+    }
+    
+    print('DEBUG: Getting learning language for user: ${user.uid}');
+    
+    try {
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+      
+      if (userDoc.exists) {
+        final data = userDoc.data() as Map<String, dynamic>;
+        final learningLanguage = data['learningLanguage'] as String?;
+        print('DEBUG: User learning language: $learningLanguage');
+        return learningLanguage;
+      } else {
+        print('DEBUG: User document does not exist');
+      }
+    } catch (e) {
+      print('DEBUG: Error getting user learning language: $e');
+    }
+    return null;
+  }
+
+  // Helper: Get stream of suggested lists for a specific language
+  Stream<QuerySnapshot> _getSuggestedListsStream(String language) {
+    print('DEBUG: Getting suggested lists for language: $language');
+    try {
+      // First, let's test a simpler query to see if collection group queries work at all
+      print('DEBUG: Testing collection group query access...');
+      
+      final stream = FirebaseFirestore.instance
+          .collectionGroup('vocabLists')
+          .where('suggested_list', isEqualTo: true)
+          .where('privacy', isEqualTo: 'public')
+          .where('language', isEqualTo: language)
+          .orderBy('createdAt', descending: true)
+          .limit(5)
+          .snapshots();
+      
+      print('DEBUG: Stream created successfully');
+      return stream;
+    } catch (e) {
+      print('DEBUG: Error creating stream: $e');
+      rethrow;
+    }
   }
 }
 
@@ -725,18 +833,46 @@ class _CommunityListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(flag, style: const TextStyle(fontSize: 26)),
-        const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(language, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-            Text(detail, style: const TextStyle(fontSize: 14, color: Colors.black54)),
-          ],
-        ),
-      ],
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Text(flag, style: const TextStyle(fontSize: 26)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  language, 
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: Colors.black87)
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail, 
+                  style: const TextStyle(fontSize: 14, color: Colors.black54),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: Colors.grey, size: 20),
+        ],
+      ),
     );
   }
 } 

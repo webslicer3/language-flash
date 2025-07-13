@@ -101,6 +101,7 @@ class _AuthFormState extends State<AuthForm> {
             .doc(userCredential.user!.uid)
             .set({
           'email': email,
+          'type': 'user',
           'createdAt': FieldValue.serverTimestamp(),
         });
         

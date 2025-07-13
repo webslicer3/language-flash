@@ -21,6 +21,7 @@ This schema supports vocab lists, flashcards (including verbs with tense support
 | defaultPrivacy     | string    | Default privacy for new lists         |
 | activityDates      | array     | Array of dates user was active         |
 | dailyPracticeCounts| map       | Daily practice counts for streaks      |
+| type               | string    | User type ('user' or 'admin')          |
 
 ---
 
@@ -54,6 +55,7 @@ This schema supports vocab lists, flashcards (including verbs with tense support
 | createdAt     | timestamp | When the list was created              |
 | lastAccessed  | timestamp | When list was last accessed             |
 | totalReviews  | number    | Total number of reviews on this list    |
+| suggested_list| boolean   | Whether this list is suggested by admin |
 
 ---
 
@@ -147,3 +149,4 @@ For optimal performance, create these composite indexes:
 
 3. **vocabLists subcollection:**
    - `privacy` + `language` + `createdAt` (for public/friends lists)
+   - `suggested_list` + `privacy` + `language` + `createdAt` (for suggested community lists)
