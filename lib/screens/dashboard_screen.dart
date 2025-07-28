@@ -512,19 +512,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     return StreamBuilder<QuerySnapshot>(
                       stream: _getSuggestedListsStream(learningLanguage),
                       builder: (context, snapshot) {
-                        print('DEBUG: StreamBuilder state - hasError: ${snapshot.hasError}, hasData: ${snapshot.hasData}, error: ${snapshot.error}');
-                        
                         if (snapshot.hasError) {
-                          print('DEBUG: StreamBuilder error: ${snapshot.error}');
                           return Text('Error loading suggested lists: ${snapshot.error}', style: const TextStyle(fontSize: 16, color: Colors.red));
                         }
                         
                         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                          print('DEBUG: No suggested lists found for language: $learningLanguage');
                           return const Text('No suggested lists available for your learning language', style: TextStyle(fontSize: 16, color: Colors.black54));
                         }
-                        
-                        print('DEBUG: Found ${snapshot.data!.docs.length} suggested lists');
                         
                         final docs = snapshot.data!.docs;
                         return Column(
@@ -674,11 +668,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<String?> _getUserLearningLanguage() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      print('DEBUG: No authenticated user');
       return null;
     }
-    
-    print('DEBUG: Getting learning language for user: ${user.uid}');
     
     try {
       final userDoc = await FirebaseFirestore.instance
@@ -689,24 +680,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (userDoc.exists) {
         final data = userDoc.data() as Map<String, dynamic>;
         final learningLanguage = data['learningLanguage'] as String?;
-        print('DEBUG: User learning language: $learningLanguage');
         return learningLanguage;
-      } else {
-        print('DEBUG: User document does not exist');
       }
     } catch (e) {
-      print('DEBUG: Error getting user learning language: $e');
+      // Handle error silently
     }
     return null;
   }
 
   // Helper: Get stream of suggested lists for a specific language
   Stream<QuerySnapshot> _getSuggestedListsStream(String language) {
-    print('DEBUG: Getting suggested lists for language: $language');
     try {
-      // First, let's test a simpler query to see if collection group queries work at all
-      print('DEBUG: Testing collection group query access...');
-      
       final stream = FirebaseFirestore.instance
           .collectionGroup('vocabLists')
           .where('suggested_list', isEqualTo: true)
@@ -716,10 +700,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           .limit(5)
           .snapshots();
       
-      print('DEBUG: Stream created successfully');
       return stream;
     } catch (e) {
-      print('DEBUG: Error creating stream: $e');
       rethrow;
     }
   }

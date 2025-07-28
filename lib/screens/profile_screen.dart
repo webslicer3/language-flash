@@ -1357,39 +1357,42 @@ class _SettingsPageState extends State<SettingsPage> {
                       contentPadding: EdgeInsets.zero,
                     ),
                     if (_dailyReminderEnabled)
-                      Row(
-                        children: [
-                          const Icon(Icons.access_time, color: Colors.blue),
-                          const SizedBox(width: 8),
-                          Text('Reminder Time: ${_dailyReminderTime.format(context)}'),
-                          const SizedBox(width: 8),
-                          ElevatedButton(
-                            onPressed: () async {
-                              final picked = await showTimePicker(
-                                context: context,
-                                initialTime: _dailyReminderTime,
-                                builder: (context, child) {
-                                  return MediaQuery(
-                                    data: MediaQuery.of(context).copyWith(
-                                      alwaysUse24HourFormat: true,
-                                    ),
-                                    child: child!,
-                                  );
-                                },
-                              );
-                              if (picked != null) {
-                                // Round to nearest 10 minutes
-                                final minute = (picked.minute / 10).round() * 10;
-                                final adjustedTime = TimeOfDay(
-                                  hour: minute == 60 ? picked.hour + 1 : picked.hour,
-                                  minute: minute == 60 ? 0 : minute,
+                      Padding(
+                        padding: const EdgeInsets.only(left: 16.0, top: 8.0),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.access_time, color: Colors.blue),
+                            const SizedBox(width: 8),
+                            Text('Reminder Time: ${_dailyReminderTime.format(context)}'),
+                            const SizedBox(width: 8),
+                            ElevatedButton(
+                              onPressed: () async {
+                                final picked = await showTimePicker(
+                                  context: context,
+                                  initialTime: _dailyReminderTime,
+                                  builder: (context, child) {
+                                    return MediaQuery(
+                                      data: MediaQuery.of(context).copyWith(
+                                        alwaysUse24HourFormat: true,
+                                      ),
+                                      child: child!,
+                                    );
+                                  },
                                 );
-                                _setDailyReminderTime(adjustedTime);
-                              }
-                            },
-                            child: const Text('Change'),
-                          ),
-                        ],
+                                if (picked != null) {
+                                  // Round to nearest 10 minutes
+                                  final minute = (picked.minute / 10).round() * 10;
+                                  final adjustedTime = TimeOfDay(
+                                    hour: minute == 60 ? picked.hour + 1 : picked.hour,
+                                    minute: minute == 60 ? 0 : minute,
+                                  );
+                                  _setDailyReminderTime(adjustedTime);
+                                }
+                              },
+                              child: const Text('Change'),
+                            ),
+                          ],
+                        ),
                       ),
                     const SizedBox(height: 8),
                     const Text(
