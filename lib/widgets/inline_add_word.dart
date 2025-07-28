@@ -36,6 +36,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
   final _presentController = TextEditingController();
   final _futureController = TextEditingController();
   final FocusNode _wordFocusNode = FocusNode();
+  final FocusNode _translationFocusNode = FocusNode();
   bool _isLoading = false;
   bool _showVerbOption = false;
   bool _isVerb = false;
@@ -55,10 +56,10 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
   void initState() {
     super.initState();
     _loadUserSettings();
-    // Automatically focus the word field when the form is shown
+    // Automatically focus the translation field when the form is shown
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _wordFocusNode.requestFocus();
+        _translationFocusNode.requestFocus();
       }
     });
   }
@@ -66,13 +67,13 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
   @override
   void didUpdateWidget(InlineAddWord oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Refocus the word field when widget updates (for multiple add mode)
+    // Refocus the translation field when widget updates (for multiple add mode)
     if (widget.addMultiple) {
       print('Widget updated in multiple mode - checking if should refocus');
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _wordController.text.isEmpty) {
-          print('Refocusing word field after widget update');
-          _wordFocusNode.requestFocus();
+        if (mounted && _translationController.text.isEmpty) {
+          print('Refocusing translation field after widget update');
+          _translationFocusNode.requestFocus();
         }
       });
     }
@@ -117,6 +118,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
     _presentController.dispose();
     _futureController.dispose();
     _wordFocusNode.dispose();
+    _translationFocusNode.dispose();
     super.dispose();
   }
 
@@ -129,11 +131,13 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
     _presentController.clear();
     _futureController.clear();
     _isVerb = false;
-    _autoTranslate = false;
+    // Keep auto-translate enabled when resetting for multiple add mode
+    // _autoTranslate = false; // Removed this line
     
     // Remove focus to prevent layout issues during scroll
     _wordFocusNode.unfocus();
-    print('Focus removed from word field');
+    _translationFocusNode.unfocus();
+    print('Focus removed from fields');
     
     print('Form reset complete');
   }
@@ -269,38 +273,8 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                   Expanded(
                     flex: 1,
                     child: TextFormField(
-                      controller: _wordController,
-                      focusNode: _wordFocusNode,
-                      decoration: InputDecoration(
-                        hintText: 'Word',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: Color(0xFFD1D5DB), width: 2),
-                        ),
-                        filled: true,
-                        fillColor: const Color(0xFFFAFAFA),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      ),
-                      inputFormatters: [
-                        LengthLimitingTextInputFormatter(30),
-                      ],
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Please enter a word';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 1,
-                    child: TextFormField(
                       controller: _translationController,
+                      focusNode: _translationFocusNode,
                       decoration: InputDecoration(
                         hintText: 'Translation',
                         border: OutlineInputBorder(
@@ -331,7 +305,6 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                                   )
                                 : null,
                       ),
-                      textAlign: TextAlign.end,
                       inputFormatters: [
                         LengthLimitingTextInputFormatter(30),
                       ],
@@ -348,6 +321,37 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
                           return 'Please enter a translation';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 1,
+                    child: TextFormField(
+                      controller: _wordController,
+                      focusNode: _wordFocusNode,
+                      decoration: InputDecoration(
+                        hintText: 'Word',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: Color(0xFFD1D5DB), width: 2),
+                        ),
+                        filled: true,
+                        fillColor: const Color(0xFFFAFAFA),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      ),
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(30),
+                      ],
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Please enter a word';
                         }
                         return null;
                       },

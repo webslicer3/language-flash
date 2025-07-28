@@ -48,7 +48,20 @@ class _WordCardState extends State<WordCard> {
                 children: [
                   Expanded(
                     flex: 1,
+                    child: Text(
+                      widget.word['translation'],
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: Colors.grey.shade700,
+                      ),
+                      softWrap: true,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 1,
                     child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Flexible(
@@ -71,19 +84,6 @@ class _WordCardState extends State<WordCard> {
                             ),
                           ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 1,
-                    child: Text(
-                      widget.word['translation'],
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey.shade700,
-                      ),
-                      textAlign: TextAlign.end,
-                      softWrap: true,
                     ),
                   ),
                 ],
