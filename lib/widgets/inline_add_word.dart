@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
+import '../services/translation_service.dart';
 
 class InlineAddWord extends StatefulWidget {
   final String listId;
@@ -9,6 +10,8 @@ class InlineAddWord extends StatefulWidget {
   final bool addMultiple;
   final VoidCallback? onWordAdded;
   final String? userId;
+  final String? listLanguage;
+  final Function(bool)? onAddMultipleChanged;
 
   const InlineAddWord({
     super.key,
@@ -17,6 +20,8 @@ class InlineAddWord extends StatefulWidget {
     this.addMultiple = false,
     this.onWordAdded,
     this.userId,
+    this.listLanguage,
+    this.onAddMultipleChanged,
   });
 
   @override
@@ -34,6 +39,8 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
   bool _isLoading = false;
   bool _showVerbOption = false;
   bool _isVerb = false;
+  bool _autoTranslate = false;
+  bool _isTranslating = false;
 
   // Method to refocus the word field
   void refocusWordField() {
@@ -122,12 +129,60 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
     _presentController.clear();
     _futureController.clear();
     _isVerb = false;
+    _autoTranslate = false;
     
     // Remove focus to prevent layout issues during scroll
     _wordFocusNode.unfocus();
     print('Focus removed from word field');
     
     print('Form reset complete');
+  }
+
+  Future<void> _translateWord() async {
+    if (_translationController.text.trim().isEmpty || widget.listLanguage == null) return;
+
+    setState(() {
+      _isTranslating = true;
+    });
+
+    try {
+      final translation = await TranslationService.translate(
+        _translationController.text.trim(),
+        widget.listLanguage!,
+        'English', // Assuming user is typing in English
+      );
+
+      if (mounted && translation != null) {
+        setState(() {
+          _wordController.text = translation;
+          _isTranslating = false;
+        });
+      } else {
+        setState(() {
+          _isTranslating = false;
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Translation failed. Please try again.'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      setState(() {
+        _isTranslating = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Translation error: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _submitForm() async {
@@ -259,11 +314,37 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                         filled: true,
                         fillColor: const Color(0xFFFAFAFA),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        suffixIcon: _autoTranslate && _isTranslating
+                            ? const Padding(
+                                padding: EdgeInsets.all(8.0),
+                                child: SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              )
+                            : _autoTranslate
+                                ? IconButton(
+                                    icon: const Icon(Icons.translate),
+                                    onPressed: _translateWord,
+                                    tooltip: 'Translate',
+                                  )
+                                : null,
                       ),
                       textAlign: TextAlign.end,
                       inputFormatters: [
                         LengthLimitingTextInputFormatter(30),
                       ],
+                      onChanged: (value) {
+                        if (_autoTranslate && value.trim().isNotEmpty && widget.listLanguage != null) {
+                          // Add a small delay to avoid too many API calls
+                          Future.delayed(const Duration(milliseconds: 500), () {
+                            if (_translationController.text == value && _autoTranslate) {
+                              _translateWord();
+                            }
+                          });
+                        }
+                      },
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
                           return 'Please enter a translation';
@@ -287,6 +368,8 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                     ),
                   ],
                 ),
+              ],
+
                 if (_isVerb) ...[
                   const SizedBox(height: 12),
                   Row(
@@ -353,7 +436,40 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                     ],
                   ),
                 ],
-              ],
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (widget.listLanguage != null) ...[
+                    Checkbox(
+                      value: _autoTranslate,
+                      onChanged: (value) => setState(() => _autoTranslate = value ?? false),
+                      activeColor: Colors.green,
+                    ),
+                    Text(
+                      'auto translate',
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                  ],
+                  Checkbox(
+                    value: widget.addMultiple,
+                    onChanged: (value) {
+                      widget.onAddMultipleChanged?.call(value ?? false);
+                    },
+                  ),
+                  Text(
+                    'add multiple',
+                    style: TextStyle(
+                      color: Colors.grey.shade600,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 4),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,

@@ -53,6 +53,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   final TextEditingController _searchController = TextEditingController();
   bool _isAdmin = false;
   bool _isListStarred = false;
+  String? _listLanguage;
 
   @override
   void initState() {
@@ -62,6 +63,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
     _listTitle = widget.listTitle;
     _titleController.text = _listTitle;
     _loadListPrivacy();
+    _loadListLanguage();
     _checkAdminStatus();
     _checkListStarredStatus();
     _searchController.addListener(() {
@@ -83,6 +85,23 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
     if (doc.exists) {
       setState(() {
         _privacy = (doc.data()?['privacy'] ?? 'private') as String;
+      });
+    }
+  }
+
+  Future<void> _loadListLanguage() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final ownerId = widget.userId ?? user.uid;
+    final doc = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(ownerId)
+        .collection('vocabLists')
+        .doc(widget.listId)
+        .get();
+    if (doc.exists) {
+      setState(() {
+        _listLanguage = doc.data()?['language'] as String?;
       });
     }
   }
@@ -986,8 +1005,10 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                                 InlineAddWord(
                                   listId: widget.listId,
                                   userId: _currentUserId,
+                                  listLanguage: _listLanguage,
                                   onComplete: () => setState(() => _isAddingWord = false),
                                   addMultiple: _addMultiple,
+                                  onAddMultipleChanged: (value) => setState(() => _addMultiple = value),
                                   onWordAdded: () {
                                     if (_addMultiple) {
                                        print('=== ADD MULTIPLE DEBUG ===');
@@ -1024,27 +1045,6 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                                        });
                                      }
                                    },
-                                ),
-                                if (_isAddingWord) Padding(
-                                  padding: const EdgeInsets.only(right: 16, top: 4),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      Checkbox(
-                                        value: _addMultiple,
-                                        onChanged: (value) => setState(() {
-                                          _addMultiple = value ?? false;
-                                        }),
-                                      ),
-                                      Text(
-                                        'add multiple',
-                                        style: TextStyle(
-                                          color: Colors.grey.shade600,
-                                          fontSize: 14,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
                                 ),
                               ],
                             );
