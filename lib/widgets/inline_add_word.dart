@@ -42,6 +42,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
   bool _isVerb = false;
   bool _autoTranslate = false;
   bool _isTranslating = false;
+  String? _userNativeLanguage; // Add field to store user's native language
 
   // Method to refocus the word field
   void refocusWordField() {
@@ -94,7 +95,9 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
         if (mounted) {
           setState(() {
             _showVerbOption = data['showVerbOption'] ?? false;
+            _userNativeLanguage = data['nativeLanguage'];
             print('Verb option setting loaded in inline add: $_showVerbOption'); // Debug print
+            print('User native language loaded: $_userNativeLanguage'); // Debug print
           });
         }
       }
@@ -276,7 +279,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                       controller: _translationController,
                       focusNode: _translationFocusNode,
                       decoration: InputDecoration(
-                        hintText: 'Translation',
+                        hintText: _userNativeLanguage ?? 'Translation',
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
                           borderSide: BorderSide.none,
@@ -333,7 +336,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                       controller: _wordController,
                       focusNode: _wordFocusNode,
                       decoration: InputDecoration(
-                        hintText: 'Word',
+                        hintText: widget.listLanguage ?? 'Word',
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
                           borderSide: BorderSide.none,
