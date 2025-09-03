@@ -926,27 +926,30 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                           _isAddingWord = true;
                           _addMultiple = false;
                         });
-                        // Simple scroll to bottom - the form will be at the bottom
-                        Future.delayed(const Duration(milliseconds: 200), () {
-                          if (mounted && _scrollController.hasClients) {
-                            // Recalculate after the form has been built
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              final currentScroll = _scrollController.offset;
-                              final maxScroll = _scrollController.position.maxScrollExtent;
-                              final targetScroll = maxScroll + 300;
-                              print('Add Word scroll debug:');
-                              print('  Current scroll: $currentScroll');
-                              print('  Max scroll extent: $maxScroll');
-                              print('  Target scroll: $targetScroll');
-                              print('  Scroll distance: ${targetScroll - currentScroll}');
-                              _scrollController.animateTo(
-                                targetScroll,
-                                duration: const Duration(milliseconds: 300),
-                                curve: Curves.easeOut,
-                              );
-                            });
-                          }
-                        });
+                        
+                        // Only scroll if there are existing words in the list
+                        if (words.isNotEmpty) {
+                          Future.delayed(const Duration(milliseconds: 200), () {
+                            if (mounted && _scrollController.hasClients) {
+                              // Recalculate after the form has been built
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                final currentScroll = _scrollController.offset;
+                                final maxScroll = _scrollController.position.maxScrollExtent;
+                                final targetScroll = maxScroll + 300;
+                                print('Add Word scroll debug:');
+                                print('  Current scroll: $currentScroll');
+                                print('  Max scroll extent: $maxScroll');
+                                print('  Target scroll: $targetScroll');
+                                print('  Scroll distance: ${targetScroll - currentScroll}');
+                                _scrollController.animateTo(
+                                  targetScroll,
+                                  duration: const Duration(milliseconds: 300),
+                                  curve: Curves.easeOut,
+                                );
+                              });
+                            }
+                          });
+                        }
                       },
                       icon: const Icon(Icons.add),
                       label: const Text('Add Word'),
@@ -1016,33 +1019,39 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                                        print('Max scroll extent: ${_scrollController.position.maxScrollExtent}');
                                        print('Target scroll: ${_scrollController.position.maxScrollExtent + 50}');
                                        
-                                       // 100ms delay then scroll to bottom
-                                       Future.delayed(const Duration(milliseconds: 100), () {
-                                         if (mounted) {
-                                           print('After 100ms delay:');
-                                           print('  Current scroll position: ${_scrollController.offset}');
-                                           print('  Max scroll extent: ${_scrollController.position.maxScrollExtent}');
-                                           print('  New target scroll: ${_scrollController.position.maxScrollExtent + 50}');
-                                           
-                                           _scrollController.animateTo(
-                                             _scrollController.position.maxScrollExtent + 50,
-                                             duration: const Duration(milliseconds: 200),
-                                             curve: Curves.easeOut,
-                                           ).then((_) {
-                                             print('Scroll animation completed');
-                                             print('  Final scroll position: ${_scrollController.offset}');
+                                       // Only scroll if there are more than 2 words in the list
+                                       // This prevents unnecessary scrolling when there are only 1-2 words
+                                       if (words.length > 2) {
+                                         // 100ms delay then scroll to bottom
+                                         Future.delayed(const Duration(milliseconds: 100), () {
+                                           if (mounted) {
+                                             print('After 100ms delay:');
+                                             print('  Current scroll position: ${_scrollController.offset}');
+                                             print('  Max scroll extent: ${_scrollController.position.maxScrollExtent}');
+                                             print('  New target scroll: ${_scrollController.position.maxScrollExtent + 50}');
                                              
-                                             // Refocus the word field after scroll completes
-                                             Future.delayed(const Duration(milliseconds: 150), () {
-                                               if (mounted) {
-                                                 print('Refocusing word field after scroll');
-                                                 // Trigger a rebuild to refocus the word field
-                                                 setState(() {});
-                                               }
+                                             _scrollController.animateTo(
+                                               _scrollController.position.maxScrollExtent + 50,
+                                               duration: const Duration(milliseconds: 200),
+                                               curve: Curves.easeOut,
+                                             ).then((_) {
+                                               print('Scroll animation completed');
+                                               print('  Final scroll position: ${_scrollController.offset}');
+                                               
+                                               // Refocus the word field after scroll completes
+                                               Future.delayed(const Duration(milliseconds: 150), () {
+                                                 if (mounted) {
+                                                   print('Refocusing word field after scroll');
+                                                   // Trigger a rebuild to refocus the word field
+                                                   setState(() {});
+                                                 }
+                                               });
                                              });
-                                           });
-                                         }
-                                       });
+                                           }
+                                         });
+                                       } else {
+                                         print('Skipping scroll - only ${words.length} words in list');
+                                       }
                                      }
                                    },
                                 ),

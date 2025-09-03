@@ -1455,6 +1455,17 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
             ),
+            const SizedBox(height: 24),
+            // App version at the bottom
+            Center(
+              child: Text(
+                'Version 1.2.3',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ),
           ],
         ),
       ),

@@ -151,10 +151,18 @@ exports.sendDailyPracticeReminders = onSchedule(
       ) {
         console.log(`✅ MATCH! User ${doc.id} has reminder set for ${reminderTime} (UTC) which is in our time range`);
         
+        // Create appropriate message based on streak
+        let bodyMessage;
+        if (streak > 0) {
+          bodyMessage = `Time to practise today! Keep your ${streak} day streak going!`;
+        } else {
+          bodyMessage = `Time to practise today! Start building your learning streak!`;
+        }
+        
         const message = {
           notification: {
             title: 'Time to Practise!',
-            body: `Time to practise today! Keep your ${streak} day streak going!`,
+            body: bodyMessage,
           },
           token: fcmToken,
           data: {
