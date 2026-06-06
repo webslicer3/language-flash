@@ -65,8 +65,8 @@ This schema supports vocab lists, flashcards (including verbs with tense support
 
 | Field         | Type      | Description                             |
 |---------------|-----------|-----------------------------------------|
-| word          | string    | The word being learned                  |
-| translation   | string    | Its translation                         |
+| target        | string    | The word in the language being learned  |
+| native        | string    | The meaning in the user's native language |
 | notes         | string    | Optional notes or context               |
 | imageUrl      | string    | Optional image reference                |
 | audioUrl      | string    | Optional pronunciation audio            |

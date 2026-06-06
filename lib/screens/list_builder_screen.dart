@@ -6,6 +6,7 @@ import '../models/languages.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'list_details_screen.dart';
+import '../utils/word_fields.dart';
 
 class ListBuilderScreen extends StatefulWidget {
   const ListBuilderScreen({super.key});
@@ -19,7 +20,7 @@ class _ListBuilderScreenState extends State<ListBuilderScreen> {
   final TextEditingController _topicController = TextEditingController();
   final List<Map<String, String>> _suggestedWords = [];
   bool _isLoading = false;
-  late OpenAIClient _openAIClient;
+  OpenAIClient? _openAIClient;
   final Set<String> _allGeneratedWords = {};
 
   @override
@@ -49,6 +50,15 @@ class _ListBuilderScreenState extends State<ListBuilderScreen> {
   }
 
   Future<void> _generateWords() async {
+    if (_openAIClient == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('OpenAI API key is not configured. Please check your .env file.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
     if (_selectedLanguage == null || _topicController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select a language and enter a topic.')),
@@ -59,8 +69,9 @@ class _ListBuilderScreenState extends State<ListBuilderScreen> {
     try {
       // Before generating, add all current words to the set of all generated words
       for (final w in _suggestedWords) {
-        if (w['word'] != null && w['word']!.isNotEmpty) {
-          _allGeneratedWords.add(w['word']!.toLowerCase());
+        final target = wordTarget(w);
+        if (target.isNotEmpty) {
+          _allGeneratedWords.add(target.toLowerCase());
         }
       }
       // Keep only checked words
@@ -75,7 +86,7 @@ class _ListBuilderScreenState extends State<ListBuilderScreen> {
       String prompt;
 
       if (isGeneratingMore) {
-        final existingWords = selectedWords.map((w) => w['word']).join(', ');
+        final existingWords = selectedWords.map(wordTarget).join(', ');
         prompt = '''You are a language learning assistant helping users build topic-specific vocabulary lists.
 
 The list already contains the following words: $existingWords
@@ -93,12 +104,12 @@ For each word, provide its English translation.
 
 If you are providing parts of verbs, provide the infinitive form, and make sure the english translation says "to eat" or "to go" or "i eat" or "i go" so it's clear what the word is.
 
-Respond with ONLY a valid JSON array of 30 objects. Each object must contain exactly two keys: "word" and "translation". Do not include any explanations, headers, or formatting outside of this JSON array.$excludeWordsString
+Respond with ONLY a valid JSON array of 30 objects. Each object must contain exactly two keys: "target" and "native". Do not include any explanations, headers, or formatting outside of this JSON array.$excludeWordsString
 
 Example format:
 [
-  {"word": "bonjour", "translation": "hello"},
-  {"word": "au revoir", "translation": "goodbye"}
+  {"target": "bonjour", "native": "hello"},
+  {"target": "au revoir", "native": "goodbye"}
 ]''';
       } else {
         prompt = '''You are a language learning assistant helping users build topic-specific vocabulary lists.
@@ -114,16 +125,16 @@ For each word, provide its English translation.
 
 If you are providing parts of verbs, provide the infinitive form, and make sure the english translation says "to eat" or "to go" or "i eat" or "i go" so it's clear what the word is.
 
-Respond with ONLY a valid JSON array of 30 objects. Each object must contain exactly two keys: "word" and "translation". Do not include any explanations, headers, or formatting outside of this JSON array.$excludeWordsString
+Respond with ONLY a valid JSON array of 30 objects. Each object must contain exactly two keys: "target" and "native". Do not include any explanations, headers, or formatting outside of this JSON array.$excludeWordsString
 
 Example format:
 [
-  {"word": "bonjour", "translation": "hello"},
-  {"word": "au revoir", "translation": "goodbye"}
+  {"target": "bonjour", "native": "hello"},
+  {"target": "au revoir", "native": "goodbye"}
 ]''';
       }
 
-      final response = await _openAIClient.createChatCompletion(
+      final response = await _openAIClient!.createChatCompletion(
         request: CreateChatCompletionRequest(
           model: ChatCompletionModel.modelId('gpt-3.5-turbo'),
           messages: [
@@ -148,8 +159,8 @@ Example format:
       setState(() {
         // Add new words (all start as checked)
         selectedWords.addAll(words.map((w) => {
-          'word': w['word']?.toString() ?? '',
-          'translation': w['translation']?.toString() ?? '',
+          'target': w['target']?.toString() ?? w['word']?.toString() ?? '',
+          'native': w['native']?.toString() ?? w['translation']?.toString() ?? '',
           'selected': 'true',
         }));
         // Update the list with the combined words
@@ -361,10 +372,10 @@ Example format:
     }
     final selectedWords = _suggestedWords
         .where((w) => w['selected'] == 'true')
-        .map((w) => {
-              'word': w['word'],
-              'translation': w['translation'],
-            })
+        .map((w) => wordFieldsPayload(
+              target: wordTarget(w),
+              native: wordNative(w),
+            ))
         .toList();
     if (selectedWords.isEmpty) {
       if (!mounted) return null;
@@ -530,7 +541,7 @@ Example format:
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              _suggestedWords[index]['word'] ?? '',
+                                              wordTarget(_suggestedWords[index]),
                                               style: const TextStyle(
                                                 fontSize: 16,
                                                 fontWeight: FontWeight.bold,
@@ -538,7 +549,7 @@ Example format:
                                             ),
                                             const SizedBox(height: 4),
                                             Text(
-                                              _suggestedWords[index]['translation'] ?? '',
+                                              wordNative(_suggestedWords[index]),
                                               style: TextStyle(
                                                 fontSize: 14,
                                                 color: Colors.grey.shade700,

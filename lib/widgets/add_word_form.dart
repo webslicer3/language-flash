@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../utils/word_fields.dart';
 
 class AddWordForm extends StatefulWidget {
   final String listId;
@@ -27,8 +28,10 @@ class _AddWordFormState extends State<AddWordForm> {
 
     try {
       final wordData = {
-        'word': _wordController.text.trim(),
-        'translation': _translationController.text.trim(),
+        ...wordFieldsPayload(
+          target: _wordController.text.trim(),
+          native: _translationController.text.trim(),
+        ),
         'createdAt': FieldValue.serverTimestamp(),
       };
 
@@ -98,7 +101,7 @@ class _AddWordFormState extends State<AddWordForm> {
                 TextFormField(
                   controller: _wordController,
                   decoration: InputDecoration(
-                    labelText: 'Word',
+                    labelText: 'Target',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -116,7 +119,7 @@ class _AddWordFormState extends State<AddWordForm> {
                 TextFormField(
                   controller: _translationController,
                   decoration: InputDecoration(
-                    labelText: 'Translation',
+                    labelText: 'Native',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),

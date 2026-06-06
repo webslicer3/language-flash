@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/enums.dart';
+import '../utils/word_fields.dart';
 import '../widgets/quiz_options_modal.dart';
 import 'quiz_debrief_screen.dart';
 
@@ -56,7 +57,17 @@ class _QuizScreenState extends State<QuizScreen> {
 
   Future<void> _loadWords() async {
     try {
-      final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser!.uid;
+      final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser?.uid;
+      if (ownerId == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('You must be logged in to take a quiz.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
       final snapshot = await FirebaseFirestore.instance
           .collection('users')
           .doc(ownerId)
@@ -80,11 +91,11 @@ class _QuizScreenState extends State<QuizScreen> {
           break;
         case WordSortOption.alphabeticalAZ:
           _words.sort((a, b) =>
-              (a.data()['word'] ?? '').compareTo(b.data()['word'] ?? ''));
+              wordTarget(a.data()).compareTo(wordTarget(b.data())));
           break;
         case WordSortOption.alphabeticalZA:
           _words.sort((a, b) =>
-              (b.data()['word'] ?? '').compareTo(a.data()['word'] ?? ''));
+              wordTarget(b.data()).compareTo(wordTarget(a.data())));
           break;
         case WordSortOption.easiestFirst:
           _words.sort((a, b) =>
@@ -123,11 +134,11 @@ class _QuizScreenState extends State<QuizScreen> {
         (widget.displayMode == QuizDisplayMode.mixed && _currentIndex % 2 == 0);
 
     _currentQuestion = _isQuestionWord
-        ? currentWord['word'] ?? ''
-        : currentWord['translation'] ?? '';
+        ? wordTarget(currentWord)
+        : wordNative(currentWord);
     _currentAnswer = _isQuestionWord
-        ? currentWord['translation'] ?? ''
-        : currentWord['word'] ?? '';
+        ? wordNative(currentWord)
+        : wordTarget(currentWord);
 
     _answerController.clear();
     _answerFocusNode.requestFocus();
@@ -146,7 +157,8 @@ class _QuizScreenState extends State<QuizScreen> {
       newHardness = (currentHardness + 1.5).clamp(0, 20);
     }
     try {
-      final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser!.uid;
+      final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser?.uid;
+      if (ownerId == null) return;
       await FirebaseFirestore.instance
           .collection('users')
           .doc(ownerId)

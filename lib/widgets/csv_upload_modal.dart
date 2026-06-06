@@ -6,6 +6,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../utils/word_fields.dart';
 
 class CSVUploadModal extends StatefulWidget {
   final String listId;
@@ -75,9 +76,13 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
       final headers = lines.first.trim().split(',');
       debugPrint('CSV headers: $headers');
 
-      // Validate required columns
-      if (!headers.contains('word') || !headers.contains('translation')) {
-        throw 'CSV must contain "word" and "translation" columns';
+      // Validate required columns (accept new or legacy names)
+      final hasTarget = headers.contains('target') || headers.contains('word');
+      final hasNative =
+          headers.contains('native') || headers.contains('translation');
+      if (!hasTarget || !hasNative) {
+        throw 'CSV must contain "target" and "native" columns '
+            '(or legacy "word" and "translation")';
       }
 
       // Parse data
@@ -103,7 +108,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
           }
         }
 
-        data.add(row);
+        data.add(normalizeWordFields(row));
       }
 
       if (data.isEmpty) {
@@ -268,7 +273,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
               ),
               const SizedBox(height: 16),
               const Text(
-                'Required columns: word, translation\n'
+                'Required columns: target, native\n'
                 'Optional columns: isVerb, past, present, future',
                 style: TextStyle(
                   color: Colors.grey,
@@ -354,8 +359,8 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                     itemBuilder: (context, index) {
                       final item = _previewData![index];
                       return ListTile(
-                        title: Text(item['word']),
-                        subtitle: Text(item['translation']),
+                        title: Text(wordTarget(item)),
+                        subtitle: Text(wordNative(item)),
                         trailing: item['isVerb'] == true
                             ? Text(
                                 '(verb)',

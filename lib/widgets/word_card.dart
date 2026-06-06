@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../utils/word_fields.dart';
 
 class WordCard extends StatefulWidget {
   final Map<String, dynamic> word;
@@ -49,7 +50,7 @@ class _WordCardState extends State<WordCard> {
                   Expanded(
                     flex: 1,
                     child: Text(
-                      widget.word['translation'],
+                      wordNative(widget.word),
                       style: TextStyle(
                         fontSize: 16,
                         color: Colors.grey.shade700,
@@ -66,7 +67,7 @@ class _WordCardState extends State<WordCard> {
                       children: [
                         Flexible(
                           child: Text(
-                            widget.word['word'],
+                            wordTarget(widget.word),
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w500,

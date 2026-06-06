@@ -1,2 +1,2 @@
-word,translation,isVerb,past,present,future
-(word),(translation),(True/False),(past form),(present form),(future form)
+target,native,isVerb,past,present,future
+(target word),(native meaning),(True/False),(past form),(present form),(future form)

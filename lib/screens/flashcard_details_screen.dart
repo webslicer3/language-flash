@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:languageflash/screens/debrief_screen.dart';
+import 'package:languageflash/utils/word_fields.dart';
 
 class FlashcardDetailsScreen extends StatefulWidget {
   final String listId;
@@ -115,7 +116,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
             if (aHard != bHard) {
               return bHard.compareTo(aHard);
             }
-            return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+            return wordTarget(aData).compareTo(wordTarget(bData));
           });
         } else if (_orderMode == 'Algorithm') {
           _words.sort((a, b) {
@@ -126,7 +127,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
             if (aHard != bHard) {
               return bHard.compareTo(aHard);
             }
-            return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+            return wordTarget(aData).compareTo(wordTarget(bData));
           });
           int n = _words.length;
           int topN = (n * 0.1).ceil();
@@ -155,13 +156,13 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
           _words.sort((a, b) {
             final aData = a.data() as Map<String, dynamic>;
             final bData = b.data() as Map<String, dynamic>;
-            return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+            return wordTarget(aData).compareTo(wordTarget(bData));
           });
         } else if (_orderMode == 'Z to A') {
           _words.sort((a, b) {
             final aData = a.data() as Map<String, dynamic>;
             final bData = b.data() as Map<String, dynamic>;
-            return (bData['word'] ?? '').compareTo(aData['word'] ?? '');
+            return wordTarget(bData).compareTo(wordTarget(aData));
           });
         }
         _isLoading = false;
@@ -263,7 +264,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
   bool _shouldShowTranslation() {
     if (_displayMode == 'Random') {
       // For random mode, use the current word's hash to determine display consistently
-      final wordHash = currentWord?['word']?.hashCode ?? 0;
+      final wordHash = wordTarget(currentWord ?? {}).hashCode;
       return (_isShowingFront && wordHash % 2 == 0) || (!_isShowingFront && wordHash % 2 == 1);
     } else if (_displayMode == 'Word First') {
       return _isShowingFront;
@@ -406,7 +407,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                   if (aHard != bHard) {
                                                     return bHard.compareTo(aHard);
                                                   }
-                                                  return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+                                                  return wordTarget(aData).compareTo(wordTarget(bData));
                                                 });
                                               } else if (_orderMode == 'Algorithm') {
                                                 _words.sort((a, b) {
@@ -417,7 +418,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                   if (aHard != bHard) {
                                                     return bHard.compareTo(aHard);
                                                   }
-                                                  return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+                                                  return wordTarget(aData).compareTo(wordTarget(bData));
                                                 });
                                                 int n = _words.length;
                                                 int topN = (n * 0.1).ceil();
@@ -446,13 +447,13 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                 _words.sort((a, b) {
                                                   final aData = a.data() as Map<String, dynamic>;
                                                   final bData = b.data() as Map<String, dynamic>;
-                                                  return (aData['word'] ?? '').compareTo(bData['word'] ?? '');
+                                                  return wordTarget(aData).compareTo(wordTarget(bData));
                                                 });
                                               } else if (_orderMode == 'Z to A') {
                                                 _words.sort((a, b) {
                                                   final aData = a.data() as Map<String, dynamic>;
                                                   final bData = b.data() as Map<String, dynamic>;
-                                                  return (bData['word'] ?? '').compareTo(aData['word'] ?? '');
+                                                  return wordTarget(bData).compareTo(wordTarget(aData));
                                                 });
                                               }
                                             });
@@ -585,7 +586,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                         _shouldShowTranslation()
                                                           // Front: translation only
                                                           ? Text(
-                                                              currentWord?['translation'] ?? '',
+                                                              wordNative(currentWord ?? {}),
                                                               style: const TextStyle(
                                                                 fontSize: 32,
                                                                 fontWeight: FontWeight.w500,
@@ -606,7 +607,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                             )
                                                       else if (_shouldShowTranslation())
                                                         Text(
-                                                          currentWord?['word'] ?? '',
+                                                          wordTarget(currentWord ?? {}),
                                                           style: const TextStyle(
                                                             fontSize: 32,
                                                             fontWeight: FontWeight.bold,
@@ -615,7 +616,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                         )
                                                       else
                                                         Text(
-                                                          currentWord?['translation'] ?? '',
+                                                          wordNative(currentWord ?? {}),
                                                           style: const TextStyle(
                                                             fontSize: 32,
                                                             fontWeight: FontWeight.w500,

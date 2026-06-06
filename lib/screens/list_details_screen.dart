@@ -7,6 +7,7 @@ import '../widgets/csv_upload_modal.dart';
 import '../widgets/quiz_options_modal.dart';
 import '../widgets/copy_list_modal.dart';
 import '../models/enums.dart';
+import '../utils/word_fields.dart';
 import 'flashcard_details_screen.dart';
 import 'home_screen.dart';
 
@@ -206,9 +207,9 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       case WordSortOption.oldestFirst:
         return baseQuery.orderBy('createdAt', descending: true);
       case WordSortOption.alphabeticalAZ:
-        return baseQuery.orderBy('word', descending: false);
+        return baseQuery.orderBy('target', descending: false);
       case WordSortOption.alphabeticalZA:
-        return baseQuery.orderBy('word', descending: true);
+        return baseQuery.orderBy('target', descending: true);
       case WordSortOption.easiestFirst:
         return baseQuery.orderBy('hardness', descending: true);
       case WordSortOption.hardestFirst:
@@ -393,8 +394,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
           .doc(widget.listId)
           .collection('words')
           .add({
-        'word': nativeWord,
-        'translation': foreignWord,
+        ...wordFieldsPayload(target: foreignWord, native: nativeWord),
         'createdAt': FieldValue.serverTimestamp(),
         'hardness': 10,
         'isVerb': false,
@@ -500,16 +500,16 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                   continue;
                 }
                 print('Processing wordId: ' + wordId + ' - controllers exist');
-                // Debug prints for word
-                print('Comparing controller (word): "' + (_controllers[wordId]?.text ?? 'null') + '" with firestore: "' + (wordData['word'] ?? 'null') + '"');
-                if (norm(_controllers[wordId]?.text) != norm(wordData['word'])) {
-                  batch.update(doc.reference, {'word': _controllers[wordId]?.text.trim() ?? ''});
+                // Debug prints for target
+                print('Comparing controller (target): "' + (_controllers[wordId]?.text ?? 'null') + '" with firestore: "' + wordTarget(wordData) + '"');
+                if (norm(_controllers[wordId]?.text) != norm(wordTarget(wordData))) {
+                  batch.update(doc.reference, {kTargetField: _controllers[wordId]?.text.trim() ?? ''});
                   changed = true;
                 }
-                // Debug prints for translation
-                print('Comparing controller (translation): "' + (_translationControllers[wordId]?.text ?? 'null') + '" with firestore: "' + (wordData['translation'] ?? 'null') + '"');
-                if (norm(_translationControllers[wordId]?.text) != norm(wordData['translation'])) {
-                  batch.update(doc.reference, {'translation': _translationControllers[wordId]?.text.trim() ?? ''});
+                // Debug prints for native
+                print('Comparing controller (native): "' + (_translationControllers[wordId]?.text ?? 'null') + '" with firestore: "' + wordNative(wordData) + '"');
+                if (norm(_translationControllers[wordId]?.text) != norm(wordNative(wordData))) {
+                  batch.update(doc.reference, {kNativeField: _translationControllers[wordId]?.text.trim() ?? ''});
                   changed = true;
                 }
                 if ((wordData['isVerb'] ?? false)) {
@@ -647,16 +647,16 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       continue;
                     }
                     print('Processing wordId: ' + wordId + ' - controllers exist');
-                    // Debug prints for word
-                    print('Comparing controller (word): "' + (_controllers[wordId]?.text ?? 'null') + '" with firestore: "' + (wordData['word'] ?? 'null') + '"');
-                    if (norm(_controllers[wordId]?.text) != norm(wordData['word'])) {
-                      batch.update(doc.reference, {'word': _controllers[wordId]?.text.trim() ?? ''});
+                    // Debug prints for target
+                    print('Comparing controller (target): "' + (_controllers[wordId]?.text ?? 'null') + '" with firestore: "' + wordTarget(wordData) + '"');
+                    if (norm(_controllers[wordId]?.text) != norm(wordTarget(wordData))) {
+                      batch.update(doc.reference, {kTargetField: _controllers[wordId]?.text.trim() ?? ''});
                       changed = true;
                     }
-                    // Debug prints for translation
-                    print('Comparing controller (translation): "' + (_translationControllers[wordId]?.text ?? 'null') + '" with firestore: "' + (wordData['translation'] ?? 'null') + '"');
-                    if (norm(_translationControllers[wordId]?.text) != norm(wordData['translation'])) {
-                      batch.update(doc.reference, {'translation': _translationControllers[wordId]?.text.trim() ?? ''});
+                    // Debug prints for native
+                    print('Comparing controller (native): "' + (_translationControllers[wordId]?.text ?? 'null') + '" with firestore: "' + wordNative(wordData) + '"');
+                    if (norm(_translationControllers[wordId]?.text) != norm(wordNative(wordData))) {
+                      batch.update(doc.reference, {kNativeField: _translationControllers[wordId]?.text.trim() ?? ''});
                       changed = true;
                     }
                     if (changed) {
@@ -1064,8 +1064,8 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
 
                           // Initialize controllers if in edit mode
                           if (_isEditingWords) {
-                            _controllers[wordId] ??= TextEditingController(text: wordData['word'] ?? '');
-                            _translationControllers[wordId] ??= TextEditingController(text: wordData['translation'] ?? '');
+                            _controllers[wordId] ??= TextEditingController(text: wordTarget(wordData));
+                            _translationControllers[wordId] ??= TextEditingController(text: wordNative(wordData));
                             if (wordData['isVerb'] ?? false) {
                               _pastControllers[wordId] ??= TextEditingController(text: wordData['past'] ?? '');
                               _presentControllers[wordId] ??= TextEditingController(text: wordData['present'] ?? '');
@@ -1092,7 +1092,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                                   return AlertDialog(
                                     title: const Text("Confirm Delete"),
                                     content: Text(
-                                      "Are you sure you want to delete '${wordData['word']}'?",
+                                      "Are you sure you want to delete '${wordTarget(wordData)}'?",
                                     ),
                                     actions: [
                                       TextButton(
@@ -1126,7 +1126,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
 
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text("'${wordData['word']}' deleted"),
+                                    content: Text("'${wordTarget(wordData)}' deleted"),
                                     action: SnackBarAction(
                                       label: 'UNDO',
                                       onPressed: () async {
