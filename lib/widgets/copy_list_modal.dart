@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../screens/list_details_screen.dart';
+import '../theme/app_theme.dart';
 
 class CopyListModal extends StatefulWidget {
   final String sourceListId;
@@ -201,7 +202,7 @@ class _CopyListModalState extends State<CopyListModal> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+              Text(_error!, style: const TextStyle(color: AppTheme.coral)),
             ],
           ],
         ),
@@ -220,7 +221,7 @@ class _CopyListModalState extends State<CopyListModal> {
                   }
                 },
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.blue,
+            backgroundColor: AppTheme.indigo,
             foregroundColor: Colors.white,
           ),
           child: _isLoading

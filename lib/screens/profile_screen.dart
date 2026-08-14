@@ -14,6 +14,7 @@ import 'friend_profile_screen.dart';
 import 'auth_screen.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'dart:ui';
+import '../theme/app_theme.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String? initialTab;
@@ -181,7 +182,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Profile picture updated successfully!'),
-              backgroundColor: Colors.green,
+              backgroundColor: AppTheme.mint,
             ),
           );
         } catch (e) {
@@ -193,7 +194,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Error updating profile picture: $e'),
-              backgroundColor: Colors.red,
+              backgroundColor: AppTheme.coral,
             ),
           );
         }
@@ -203,7 +204,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('No image selected'),
-            backgroundColor: Colors.orange,
+            backgroundColor: AppTheme.amber,
           ),
         );
       }
@@ -213,7 +214,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error accessing image picker: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -226,8 +227,6 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profile'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.settings),
@@ -288,7 +287,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                       right: 0,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.blue,
+                          color: AppTheme.indigo,
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white, width: 3),
                         ),
@@ -340,9 +339,9 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                   padding: const EdgeInsets.symmetric(vertical: 0),
                   child: TabBar(
                     controller: _tabController,
-                    labelColor: Colors.blue,
+                    labelColor: AppTheme.indigo,
                     unselectedLabelColor: Colors.grey,
-                    indicatorColor: Colors.blue,
+                    indicatorColor: AppTheme.indigo,
                     tabs: [
                       const Tab(child: Text('Stats', style: TextStyle(fontSize: 14))),
                       const Tab(child: Text('Friends', style: TextStyle(fontSize: 14))),
@@ -357,7 +356,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                                 decoration: BoxDecoration(
-                                  color: Colors.red,
+                                  color: AppTheme.coral,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
@@ -568,7 +567,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                             padding: const EdgeInsets.symmetric(vertical: 4.0),
                             child: Row(
                               children: [
-                                Icon(Icons.list, color: Colors.blue, size: 20),
+                                Icon(Icons.list, color: AppTheme.indigo, size: 20),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Column(
@@ -649,7 +648,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: Colors.blue,
+              color: AppTheme.indigo,
             ),
           ),
         ],
@@ -731,7 +730,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(
                       leading: CircleAvatar(
-                        backgroundColor: Colors.blue,
+                        backgroundColor: AppTheme.indigo,
                         backgroundImage: friend.profileImageUrl != null && friend.profileImageUrl!.startsWith('http')
                             ? NetworkImage(friend.profileImageUrl!)
                             : null,
@@ -787,7 +786,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                                   ),
                                   TextButton(
                                     onPressed: () => Navigator.pop(context, true),
-                                    style: TextButton.styleFrom(foregroundColor: Colors.red),
+                                    style: TextButton.styleFrom(foregroundColor: AppTheme.coral),
                                     child: const Text('Remove'),
                                   ),
                                 ],
@@ -804,14 +803,14 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                                 messenger.showSnackBar(
                                   SnackBar(
                                     content: Text('Removed ${friend.name} from friends'),
-                                    backgroundColor: Colors.orange,
+                                    backgroundColor: AppTheme.amber,
                                   ),
                                 );
                               } else {
                                 messenger.showSnackBar(
                                   const SnackBar(
                                     content: Text('Failed to remove friend'),
-                                    backgroundColor: Colors.red,
+                                    backgroundColor: AppTheme.coral,
                                   ),
                                 );
                               }
@@ -823,7 +822,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                             value: 'remove',
                             child: Row(
                               children: [
-                                Icon(Icons.person_remove, color: Colors.red),
+                                Icon(Icons.person_remove, color: AppTheme.coral),
                                 SizedBox(width: 8),
                                 Text('Remove Friend'),
                               ],
@@ -887,7 +886,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
                         return const CircleAvatar(
-                          backgroundColor: Colors.blue,
+                          backgroundColor: AppTheme.indigo,
                           child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                         );
                       }
@@ -914,14 +913,14 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.check_circle, color: Colors.green, size: 34), // Increased size
+                        icon: const Icon(Icons.check_circle, color: AppTheme.mint, size: 34), // Increased size
                         tooltip: 'Accept',
                         onPressed: () => _acceptRequest(request),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.cancel, color: Colors.red, size: 34), // Increased size
+                        icon: const Icon(Icons.cancel, color: AppTheme.coral, size: 34), // Increased size
                         tooltip: 'Decline',
                         onPressed: () => _declineRequest(request),
                         padding: EdgeInsets.zero,
@@ -945,14 +944,14 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('You are now friends with ${request.fromName}!'),
-          backgroundColor: Colors.green,
+          backgroundColor: AppTheme.mint,
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Failed to accept friend request. Please try again.'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -965,14 +964,14 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Declined friend request from ${request.fromName}'),
-          backgroundColor: Colors.orange,
+          backgroundColor: AppTheme.amber,
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Failed to decline friend request. Please try again.'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -996,7 +995,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
   Widget _buildProfileAvatar(String? imageUrl, String fallbackLetter) {
     if (imageUrl == null || imageUrl.isEmpty) {
       return CircleAvatar(
-        backgroundColor: Colors.blue,
+        backgroundColor: AppTheme.indigo,
         child: Text(
           fallbackLetter,
           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
@@ -1004,17 +1003,17 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
       );
     } else if (imageUrl.startsWith('http')) {
       return CircleAvatar(
-        backgroundColor: Colors.blue,
+        backgroundColor: AppTheme.indigo,
         backgroundImage: NetworkImage(imageUrl),
       );
     } else if (imageUrl.startsWith('/')) {
       return CircleAvatar(
-        backgroundColor: Colors.blue,
+        backgroundColor: AppTheme.indigo,
         backgroundImage: FileImage(File(imageUrl)),
       );
     } else {
       return CircleAvatar(
-        backgroundColor: Colors.blue,
+        backgroundColor: AppTheme.indigo,
         child: Text(
           fallbackLetter,
           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
@@ -1194,7 +1193,7 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error saving $field: $e'), backgroundColor: Colors.red),
+        SnackBar(content: Text('Error saving $field: $e'), backgroundColor: AppTheme.coral),
       );
     }
   }
@@ -1212,7 +1211,7 @@ class _SettingsPageState extends State<SettingsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error logging out: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -1223,8 +1222,6 @@ class _SettingsPageState extends State<SettingsPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Settings'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -1341,7 +1338,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       title: const Text('Push Notifications'),
                       value: _notificationsEnabled,
                       onChanged: (value) => _setNotificationsEnabled(value),
-                      activeColor: Colors.blue,
+                      activeColor: AppTheme.indigo,
                       contentPadding: EdgeInsets.zero,
                     ),
                     const Divider(height: 32),
@@ -1353,7 +1350,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           : 'No daily reminder set'),
                       value: _dailyReminderEnabled,
                       onChanged: (value) => _setDailyReminderEnabled(value),
-                      activeColor: Colors.blue,
+                      activeColor: AppTheme.indigo,
                       contentPadding: EdgeInsets.zero,
                     ),
                     if (_dailyReminderEnabled)
@@ -1361,7 +1358,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         padding: const EdgeInsets.only(left: 16.0, top: 8.0),
                         child: Row(
                           children: [
-                            const Icon(Icons.access_time, color: Colors.blue),
+                            const Icon(Icons.access_time, color: AppTheme.indigo),
                             const SizedBox(width: 8),
                             Text('Reminder Time: ${_dailyReminderTime.format(context)}'),
                             const SizedBox(width: 8),
@@ -1445,7 +1442,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       child: ElevatedButton(
                         onPressed: _isLoading ? null : _logout,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
+                          backgroundColor: AppTheme.coral,
                           foregroundColor: Colors.white,
                         ),
                         child: const Text('Logout'),

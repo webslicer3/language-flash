@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'dart:io';
 import 'firebase_options.dart';
+import 'theme/app_theme.dart';
 import 'screens/home_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/list_builder_screen.dart';
@@ -56,14 +57,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'LanguageFlash',
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.light,
       home: NotificationGate(
         child: StreamBuilder<User?>(
           stream: FirebaseAuth.instance.authStateChanges(),
@@ -140,7 +134,7 @@ class _NotificationGateState extends State<NotificationGate> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(notification.title ?? 'Notification'),
-            backgroundColor: Colors.blue,
+            backgroundColor: AppTheme.indigo,
             duration: const Duration(seconds: 3),
           ),
         );
@@ -173,7 +167,7 @@ class _NotificationGateState extends State<NotificationGate> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Opened from: ${message.notification!.title}'),
-            backgroundColor: Colors.green,
+            backgroundColor: AppTheme.mint,
             duration: const Duration(seconds: 3),
           ),
         );
@@ -206,7 +200,7 @@ class _NotificationGateState extends State<NotificationGate> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Opened from: ${initialMessage.notification!.title}'),
-            backgroundColor: Colors.orange,
+            backgroundColor: AppTheme.amber,
             duration: const Duration(seconds: 3),
           ),
         );
@@ -344,7 +338,7 @@ class _MainScreenState extends State<MainScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(2),
                           decoration: BoxDecoration(
-                            color: Colors.red,
+                            color: AppTheme.coral,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           constraints: const BoxConstraints(

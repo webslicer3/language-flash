@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'list_details_screen.dart';
 import '../utils/word_fields.dart';
+import '../theme/app_theme.dart';
 
 class ListBuilderScreen extends StatefulWidget {
   const ListBuilderScreen({super.key});
@@ -42,7 +43,7 @@ class _ListBuilderScreenState extends State<ListBuilderScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('OpenAI API key not found. Please check your .env file.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.coral,
           ),
         );
       }
@@ -54,7 +55,7 @@ class _ListBuilderScreenState extends State<ListBuilderScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('OpenAI API key is not configured. Please check your .env file.'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
       return;
@@ -231,7 +232,7 @@ Example format:
                       padding: const EdgeInsets.only(top: 8.0),
                       child: Text(
                         errorMessage!,
-                        style: const TextStyle(color: Colors.red, fontSize: 14),
+                        style: const TextStyle(color: AppTheme.coral, fontSize: 14),
                       ),
                     ),
                   const SizedBox(height: 16),
@@ -304,7 +305,7 @@ Example format:
                         )
                       : const Text('Save'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
+                    backgroundColor: AppTheme.mint,
                     foregroundColor: Colors.white,
                   ),
                 ),
@@ -450,8 +451,6 @@ Example format:
     return Scaffold(
       appBar: AppBar(
         title: const Text('List Builder'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
         centerTitle: true,
       ),
       body: Stack(
@@ -492,7 +491,7 @@ Example format:
                       label: _isLoading ? const Text('Generating...') : const Text('Generate Words'),
                       onPressed: _isLoading ? null : _generateWords,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
+                        backgroundColor: AppTheme.indigo,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -601,7 +600,7 @@ Example format:
                       child: ElevatedButton(
                         onPressed: _isLoading ? null : _saveListDialog,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
+                          backgroundColor: AppTheme.mint,
                           foregroundColor: Colors.white,
                         ),
                         child: const Text('Save List'),

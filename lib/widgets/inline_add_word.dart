@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import '../services/translation_service.dart';
 import '../utils/word_fields.dart';
+import '../theme/app_theme.dart';
 
 class InlineAddWord extends StatefulWidget {
   final String listId;
@@ -107,7 +108,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error loading settings: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.coral,
           ),
         );
       }
@@ -173,7 +174,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Translation failed. Please try again.'),
-              backgroundColor: Colors.orange,
+              backgroundColor: AppTheme.amber,
             ),
           );
         }
@@ -186,7 +187,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Translation error: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.coral,
           ),
         );
       }
@@ -243,7 +244,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error adding word: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.coral,
           ),
         );
       }
@@ -374,7 +375,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                     Switch(
                       value: _isVerb,
                       onChanged: (value) => setState(() => _isVerb = value),
-                      activeColor: Colors.blue,
+                      activeColor: AppTheme.indigo,
                     ),
                   ],
                 ),
@@ -454,7 +455,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                     Checkbox(
                       value: _autoTranslate,
                       onChanged: (value) => setState(() => _autoTranslate = value ?? false),
-                      activeColor: Colors.green,
+                      activeColor: AppTheme.mint,
                     ),
                     Text(
                       'auto translate',
@@ -492,7 +493,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
                   ElevatedButton(
                     onPressed: _isLoading ? null : _submitForm,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
+                      backgroundColor: AppTheme.indigo,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,

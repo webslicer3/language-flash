@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:languageflash/screens/debrief_screen.dart';
 import 'package:languageflash/utils/word_fields.dart';
+import '../theme/app_theme.dart';
 
 class FlashcardDetailsScreen extends StatefulWidget {
   final String listId;
@@ -172,7 +173,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error loading words: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -247,7 +248,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Failed to update difficulty: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -279,8 +280,6 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.listTitle),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -564,7 +563,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                   child: Container(
                                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                                     decoration: BoxDecoration(
-                                                      color: Colors.blue.shade50,
+                                                      color: AppTheme.indigoLight,
                                                       borderRadius: BorderRadius.circular(10),
                                                     ),
                                                     child: Text(
@@ -572,7 +571,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                                                       style: TextStyle(
                                                         fontSize: 14,
                                                         fontWeight: FontWeight.bold,
-                                                        color: Colors.blue.shade700,
+                                                        color: AppTheme.indigoDark,
                                                       ),
                                                     ),
                                                   ),
@@ -665,7 +664,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                       right: 20,
                       child: _buildCircleDifficultyButton(
                         label: 'Easy',
-                        color: Colors.green,
+                        color: AppTheme.mint,
                         size: 100,
                         isBold: true,
                       ),
@@ -676,7 +675,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                       right: 130,
                       child: _buildCircleDifficultyButton(
                         label: 'Hard',
-                        color: Colors.red,
+                        color: AppTheme.coral,
                         size: 90,
                       ),
                     ),
@@ -686,7 +685,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> with Si
                       right: 20,
                       child: _buildCircleDifficultyButton(
                         label: 'Good',
-                        color: Colors.blue,
+                        color: AppTheme.indigo,
                         size: 90,
                       ),
                     ),

@@ -10,6 +10,7 @@ import '../models/enums.dart';
 import '../utils/word_fields.dart';
 import 'flashcard_details_screen.dart';
 import 'home_screen.dart';
+import '../theme/app_theme.dart';
 
 class ListDetailsScreen extends StatefulWidget {
   final String listId;
@@ -177,7 +178,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(newStarredStatus ? 'List starred as suggested!' : 'List unstarred'),
-          backgroundColor: Colors.green,
+          backgroundColor: AppTheme.mint,
         ),
       );
     } catch (e) {
@@ -185,7 +186,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error updating list: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -379,7 +380,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Failed to update word: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -447,7 +448,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                 SnackBar(content: Text('List "$_listTitle" deleted')),
               );
             },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.coral),
             child: const Text('Delete'),
           ),
         ],
@@ -473,7 +474,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back),
           onPressed: () async {
             if (_isEditingTitle) {
               await _updateListTitle();
@@ -577,7 +578,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     setState(() => _isEditingTitle = false);
                   },
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white, fontSize: 24),
+                  style: const TextStyle(color: AppTheme.ink, fontSize: 20, fontWeight: FontWeight.w600),
                   decoration: const InputDecoration(
                     contentPadding: EdgeInsets.symmetric(vertical: 0, horizontal: 8),
                     border: InputBorder.none,
@@ -599,16 +600,16 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (_privacy == 'public')
-                      const Icon(Icons.remove_red_eye, color: Colors.white, size: 24)
+                      const Icon(Icons.remove_red_eye, color: AppTheme.inkMuted, size: 22)
                     else if (_privacy == 'friends')
-                      const Icon(Icons.people, color: Colors.white, size: 24)
+                      const Icon(Icons.people, color: AppTheme.inkMuted, size: 22)
                     else
-                      const Icon(Icons.lock, color: Colors.white, size: 24),
+                      const Icon(Icons.lock, color: AppTheme.inkMuted, size: 22),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         _listTitle,
-                        style: const TextStyle(color: Colors.white, fontSize: 24),
+                        style: const TextStyle(color: AppTheme.ink, fontSize: 20, fontWeight: FontWeight.w600),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -618,7 +619,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
         actions: [
           if (_isEditingTitle || _isEditingWords)
             IconButton(
-              icon: const Icon(Icons.check, color: Colors.white),
+              icon: const Icon(Icons.check, color: AppTheme.mintDark),
               tooltip: 'Save changes',
               onPressed: () async {
                 if (_isEditingTitle) {
@@ -675,7 +676,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
             )
           else
             PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, color: Colors.white),
+              icon: const Icon(Icons.more_vert),
               onSelected: (value) async {
                 if (value == 'toggle_star') {
                   _toggleListStarred();
@@ -767,7 +768,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                         ),
                         TextButton(
                           onPressed: () => Navigator.of(context).pop(true),
-                          child: const Text('Reset', style: TextStyle(color: Colors.red)),
+                          child: const Text('Reset', style: TextStyle(color: AppTheme.coral)),
                         ),
                       ],
                     ),
@@ -854,7 +855,6 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
               ],
             ),
         ],
-        backgroundColor: Colors.blue,
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _wordsStream,
@@ -879,10 +879,10 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                   children: [
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.blue.shade50,
+                        color: AppTheme.indigoLight,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: Colors.blue.shade200,
+                          color: AppTheme.indigoMid,
                           width: 1,
                         ),
                       ),
@@ -954,7 +954,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       icon: const Icon(Icons.add),
                       label: const Text('Add Word'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: Colors.blue,
+                        backgroundColor: AppTheme.indigo,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
@@ -1079,7 +1079,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                             background: Container(
                               alignment: Alignment.centerRight,
                               padding: const EdgeInsets.only(right: 20.0),
-                              color: Colors.red,
+                              color: AppTheme.coral,
                               child: const Icon(
                                 Icons.delete,
                                 color: Colors.white,
@@ -1103,7 +1103,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                                         onPressed: () => Navigator.of(context).pop(true),
                                         child: const Text(
                                           "DELETE",
-                                          style: TextStyle(color: Colors.red),
+                                          style: TextStyle(color: AppTheme.coral),
                                         ),
                                       ),
                                     ],
@@ -1148,7 +1148,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text('Error deleting word: $e'),
-                                    backgroundColor: Colors.red,
+                                    backgroundColor: AppTheme.coral,
                                   ),
                                 );
                               }
@@ -1272,7 +1272,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                             ),
                           ),
                           style: FilledButton.styleFrom(
-                            backgroundColor: Colors.blue,
+                            backgroundColor: AppTheme.indigo,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             minimumSize: const Size(double.infinity, 0),
@@ -1311,7 +1311,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                           ),
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: Colors.blue,
+                          backgroundColor: AppTheme.indigo,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           minimumSize: const Size(double.infinity, 0),
@@ -1349,7 +1349,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                           ),
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: Colors.green,
+                          backgroundColor: AppTheme.mint,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           minimumSize: const Size(double.infinity, 0),

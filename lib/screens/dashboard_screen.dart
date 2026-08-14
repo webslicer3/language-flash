@@ -9,6 +9,7 @@ import 'package:languageflash/services/user_service.dart';
 import 'profile_completion_screen.dart';
 import 'profile_screen.dart';
 import 'dart:ui';
+import '../theme/app_theme.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -139,7 +140,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               title: Row(
                 children: [
-                  const Icon(Icons.notifications_active, color: Colors.blue, size: 28),
+                  const Icon(Icons.notifications_active, color: AppTheme.indigo, size: 28),
                   const SizedBox(width: 8),
                   const Text('Stay on Track!', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                 ],
@@ -155,7 +156,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      const Icon(Icons.access_time, color: Colors.blue, size: 20),
+                      const Icon(Icons.access_time, color: AppTheme.indigo, size: 20),
                       const SizedBox(width: 8),
                       Text(
                         'Reminder time: ${selectedTime.format(context)}',
@@ -234,7 +235,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('Daily reminder set for ${selectedTime.format(context)}!'),
-                              backgroundColor: Colors.green,
+                              backgroundColor: AppTheme.mint,
                             ),
                           );
                         }
@@ -245,7 +246,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text('Error setting reminder. Please try again.'),
-                              backgroundColor: Colors.red,
+                              backgroundColor: AppTheme.coral,
                             ),
                           );
                         }
@@ -253,7 +254,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     }
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
+                    backgroundColor: AppTheme.indigo,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -296,9 +297,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final user = FirebaseAuth.instance.currentUser;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dashboard', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
+        title: const Text('Dashboard'),
         automaticallyImplyLeading: false,
         actions: [],
       ),
@@ -394,7 +393,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               'See all',
                               style: TextStyle(
                                 fontSize: 14,
-                                color: Colors.blue,
+                                color: AppTheme.indigo,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -449,15 +448,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   margin: const EdgeInsets.symmetric(vertical: 6),
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: AppTheme.surfaceTint,
                                     borderRadius: BorderRadius.circular(14),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black12,
-                                        blurRadius: 4,
-                                        offset: Offset(0, 2),
-                                      ),
-                                    ],
+                                    border: Border.all(color: AppTheme.indigoLight),
                                   ),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -513,7 +506,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       stream: _getSuggestedListsStream(learningLanguage),
                       builder: (context, snapshot) {
                         if (snapshot.hasError) {
-                          return Text('Error loading suggested lists: ${snapshot.error}', style: const TextStyle(fontSize: 16, color: Colors.red));
+                          return Text('Error loading suggested lists: ${snapshot.error}', style: const TextStyle(fontSize: 16, color: AppTheme.coral));
                         }
                         
                         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
@@ -726,10 +719,6 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      elevation: 8,
-      shadowColor: Colors.black26,
-      color: const Color(0xFFECEDEF),
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
@@ -737,7 +726,7 @@ class _StatCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(title, style: const TextStyle(fontSize: 17, color: Colors.black, fontWeight: FontWeight.w600)),
+            Text(title, style: const TextStyle(fontSize: 17, color: AppTheme.inkMuted, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             if (valueWidget != null)
               valueWidget!
@@ -782,19 +771,15 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      elevation: 8,
-      shadowColor: Colors.black26,
-      color: const Color(0xFFECEDEF),
       margin: const EdgeInsets.only(bottom: 8, top: 0, left: 0, right: 0),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (title.isNotEmpty) ...[
-              Text(title, style: const TextStyle(fontSize: 17, color: Colors.black, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
+              Text(title, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 10),
             ],
             DefaultTextStyle(
               style: const TextStyle(color: Colors.black),
@@ -820,15 +805,9 @@ class _CommunityListRow extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceTint,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: AppTheme.indigoLight),
       ),
       child: Row(
         children: [

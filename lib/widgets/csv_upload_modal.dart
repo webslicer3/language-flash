@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../utils/word_fields.dart';
+import '../theme/app_theme.dart';
 
 class CSVUploadModal extends StatefulWidget {
   final String listId;
@@ -167,7 +168,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Template downloaded successfully'),
-            backgroundColor: Colors.green,
+            backgroundColor: AppTheme.mint,
           ),
         );
       } on FlutterError catch (e) {
@@ -186,7 +187,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.coral,
           ),
         );
       }
@@ -226,7 +227,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Successfully added ${_previewData!.length} words'),
-          backgroundColor: Colors.green,
+          backgroundColor: AppTheme.mint,
         ),
       );
       widget.onComplete();
@@ -295,8 +296,8 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                       : const Icon(Icons.download),
                   label: Text(_isDownloading ? 'Downloading...' : 'Download Template'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.blue,
-                    side: BorderSide(color: Colors.blue.shade200),
+                    foregroundColor: AppTheme.indigo,
+                    side: BorderSide(color: AppTheme.indigoMid),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 12,
@@ -309,10 +310,10 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.red.shade50,
+                    color: AppTheme.coralLight,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: Colors.red.shade200,
+                      color: AppTheme.coralMid,
                     ),
                   ),
                   child: Column(
@@ -321,7 +322,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                       Text(
                         'Error:',
                         style: TextStyle(
-                          color: Colors.red.shade700,
+                          color: AppTheme.coralDark,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -329,7 +330,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                       Text(
                         _error!,
                         style: TextStyle(
-                          color: Colors.red.shade700,
+                          color: AppTheme.coralDark,
                         ),
                       ),
                     ],
@@ -365,7 +366,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                             ? Text(
                                 '(verb)',
                                 style: TextStyle(
-                                  color: Colors.blue.shade700,
+                                  color: AppTheme.indigoDark,
                                 ),
                               )
                             : null,
@@ -396,7 +397,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                           : const Icon(Icons.cloud_upload),
                       label: const Text('Import'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
+                        backgroundColor: AppTheme.indigo,
                         foregroundColor: Colors.white,
                       ),
                     ),
@@ -427,7 +428,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
                           : const Icon(Icons.upload_file),
                       label: const Text('Choose File'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
+                        backgroundColor: AppTheme.indigo,
                         foregroundColor: Colors.white,
                       ),
                     ),

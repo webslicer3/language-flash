@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../utils/word_fields.dart';
+import '../theme/app_theme.dart';
 
 class AddWordForm extends StatefulWidget {
   final String listId;
@@ -51,7 +52,7 @@ class _AddWordFormState extends State<AddWordForm> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error adding word: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     } finally {
@@ -145,7 +146,7 @@ class _AddWordFormState extends State<AddWordForm> {
                     ElevatedButton(
                       onPressed: _isLoading ? null : _submitForm,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
+                        backgroundColor: AppTheme.indigo,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 24,

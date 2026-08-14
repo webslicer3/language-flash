@@ -7,6 +7,7 @@ import '../services/user_service.dart';
 import '../services/friend_service.dart';
 import 'list_details_screen.dart';
 import 'dart:async';
+import '../theme/app_theme.dart';
 
 class FriendProfileScreen extends StatefulWidget {
   final String friendId;
@@ -78,8 +79,6 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.friendName),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
@@ -97,7 +96,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(context, true),
-                        style: TextButton.styleFrom(foregroundColor: Colors.red),
+                        style: TextButton.styleFrom(foregroundColor: AppTheme.coral),
                         child: const Text('Remove'),
                       ),
                     ],
@@ -115,14 +114,14 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
                     messenger.showSnackBar(
                       SnackBar(
                         content: Text('Removed ${widget.friendName} from friends'),
-                        backgroundColor: Colors.orange,
+                        backgroundColor: AppTheme.amber,
                       ),
                     );
                   } else {
                     messenger.showSnackBar(
                       const SnackBar(
                         content: Text('Failed to remove friend'),
-                        backgroundColor: Colors.red,
+                        backgroundColor: AppTheme.coral,
                       ),
                     );
                   }
@@ -134,7 +133,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
                 value: 'remove',
                 child: Row(
                   children: [
-                    Icon(Icons.person_remove, color: Colors.red),
+                    Icon(Icons.person_remove, color: AppTheme.coral),
                     SizedBox(width: 8),
                     Text('Remove Friend'),
                   ],
@@ -212,9 +211,9 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
                   ),
                   child: TabBar(
                     controller: _tabController,
-                    labelColor: Colors.blue,
+                    labelColor: AppTheme.indigo,
                     unselectedLabelColor: Colors.grey,
-                    indicatorColor: Colors.blue,
+                    indicatorColor: AppTheme.indigo,
                     tabs: const [
                       Tab(child: Text('Stats', style: TextStyle(fontSize: 14))),
                       Tab(child: Text('Lists', style: TextStyle(fontSize: 14))),
@@ -437,7 +436,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
                       margin: const EdgeInsets.symmetric(vertical: 4),
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: Colors.blue,
+                          backgroundColor: AppTheme.indigo,
                           child: Text(
                             flag,
                             style: const TextStyle(fontSize: 18),
@@ -537,7 +536,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> with SingleTi
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: Colors.blue,
+              color: AppTheme.indigo,
             ),
           ),
         ],

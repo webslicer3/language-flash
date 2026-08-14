@@ -4,6 +4,7 @@ import '../services/friend_service.dart';
 import '../models/friend_models.dart';
 import '../screens/friend_profile_screen.dart';
 import '../services/user_service.dart';
+import '../theme/app_theme.dart';
 
 class FriendActivityWidget extends StatelessWidget {
   const FriendActivityWidget({super.key});
@@ -95,7 +96,7 @@ class _FriendRow extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 13,
-              backgroundColor: Colors.blue,
+              backgroundColor: AppTheme.indigo,
               backgroundImage: friend.profileImageUrl != null && friend.profileImageUrl!.startsWith('http')
                   ? NetworkImage(friend.profileImageUrl!)
                   : null,
@@ -134,11 +135,11 @@ class _FriendRow extends StatelessWidget {
                           return Row(
                             children: [
                               const SizedBox(width: 8),
-                              Icon(Icons.local_fire_department, color: Colors.orange, size: 16),
+                              Icon(Icons.local_fire_department, color: AppTheme.amber, size: 16),
                               const SizedBox(width: 2),
                               Text(
                                 '$streak',
-                                style: const TextStyle(fontSize: 14, color: Colors.orange, fontWeight: FontWeight.bold),
+                                style: const TextStyle(fontSize: 14, color: AppTheme.amber, fontWeight: FontWeight.bold),
                               ),
                             ],
                           );

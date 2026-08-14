@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/languages.dart';
+import '../theme/app_theme.dart';
 
 class CreateListModal extends StatefulWidget {
   const CreateListModal({super.key});
@@ -155,7 +156,7 @@ class _CreateListModalState extends State<CreateListModal> {
                 padding: const EdgeInsets.only(top: 8.0),
                 child: Text(
                   _errorMessage!,
-                  style: const TextStyle(color: Colors.red, fontSize: 14),
+                  style: const TextStyle(color: AppTheme.coral, fontSize: 14),
                 ),
               ),
             const SizedBox(height: 16),
@@ -196,7 +197,7 @@ class _CreateListModalState extends State<CreateListModal> {
                   onPressed: _createList,
                   child: const Text('Save'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
+                    backgroundColor: AppTheme.indigo,
                     foregroundColor: Colors.white,
                   ),
                 ),

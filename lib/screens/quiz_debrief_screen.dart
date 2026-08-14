@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class QuizDebriefScreen extends StatelessWidget {
   final String listId;
@@ -16,16 +17,16 @@ class QuizDebriefScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final percentage = (correctCount / totalQuestions * 100).round();
-    final isPerfect = correctCount == totalQuestions;
+    // Guard against exiting with no questions answered (0/0 would be NaN).
+    final fraction = totalQuestions > 0 ? correctCount / totalQuestions : 0.0;
+    final percentage = (fraction * 100).round();
+    final isPerfect = totalQuestions > 0 && correctCount == totalQuestions;
     final isGood = percentage >= 80;
     final isOkay = percentage >= 60;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Quiz Complete'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
         centerTitle: true,
         automaticallyImplyLeading: false,
       ),
@@ -50,15 +51,15 @@ class QuizDebriefScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '${(correctCount / totalQuestions * 100).toStringAsFixed(1)}%',
+              '${(fraction * 100).toStringAsFixed(1)}%',
               style: TextStyle(
                 fontSize: 48,
                 fontWeight: FontWeight.bold,
-                color: correctCount / totalQuestions >= 0.7
-                    ? Colors.green
-                    : correctCount / totalQuestions >= 0.4
-                        ? Colors.orange
-                        : Colors.red,
+                color: fraction >= 0.7
+                    ? AppTheme.mint
+                    : fraction >= 0.4
+                        ? AppTheme.amber
+                        : AppTheme.coral,
               ),
             ),
             const SizedBox(height: 32),
@@ -75,12 +76,12 @@ class QuizDebriefScreen extends StatelessWidget {
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
                 color: isPerfect
-                    ? Colors.green.shade700
+                    ? AppTheme.mintDark
                     : isGood
-                        ? Colors.blue.shade700
+                        ? AppTheme.indigoDark
                         : isOkay
-                            ? Colors.orange.shade700
-                            : Colors.red.shade700,
+                            ? AppTheme.amberDark
+                            : AppTheme.coralDark,
               ),
             ),
             const SizedBox(height: 8),
@@ -113,7 +114,7 @@ class QuizDebriefScreen extends StatelessWidget {
                 ),
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.blue,
+                backgroundColor: AppTheme.indigo,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,

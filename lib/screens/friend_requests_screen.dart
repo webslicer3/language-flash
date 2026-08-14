@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import '../services/friend_service.dart';
 import '../models/friend_models.dart';
+import '../theme/app_theme.dart';
 
 class FriendRequestsScreen extends StatefulWidget {
   const FriendRequestsScreen({super.key});
@@ -34,14 +35,14 @@ class _FriendRequestsScreenState extends State<FriendRequestsScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('You are now friends with ${request.fromName}!'),
-          backgroundColor: Colors.green,
+          backgroundColor: AppTheme.mint,
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Failed to accept friend request. Please try again.'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -55,14 +56,14 @@ class _FriendRequestsScreenState extends State<FriendRequestsScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Declined friend request from ${request.fromName}'),
-          backgroundColor: Colors.orange,
+          backgroundColor: AppTheme.amber,
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Failed to decline friend request. Please try again.'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -76,14 +77,14 @@ class _FriendRequestsScreenState extends State<FriendRequestsScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Cancelled friend request to ${request.toName}'),
-          backgroundColor: Colors.orange,
+          backgroundColor: AppTheme.amber,
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Failed to cancel friend request. Please try again.'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -94,8 +95,6 @@ class _FriendRequestsScreenState extends State<FriendRequestsScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('Friend Requests'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: Colors.white,
@@ -164,7 +163,7 @@ class _FriendRequestsScreenState extends State<FriendRequestsScreen>
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: Colors.blue,
+                  backgroundColor: AppTheme.indigo,
                   child: Text(
                     request.fromName.isNotEmpty 
                         ? request.fromName[0].toUpperCase() 
@@ -192,7 +191,7 @@ class _FriendRequestsScreenState extends State<FriendRequestsScreen>
                     ElevatedButton(
                       onPressed: () => _acceptRequest(request),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
+                        backgroundColor: AppTheme.mint,
                         foregroundColor: Colors.white,
                       ),
                       child: const Text('Accept'),
@@ -261,7 +260,7 @@ class _FriendRequestsScreenState extends State<FriendRequestsScreen>
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: Colors.blue,
+                  backgroundColor: AppTheme.indigo,
                   child: Text(
                     request.toName.isNotEmpty 
                         ? request.toName[0].toUpperCase() 
@@ -286,7 +285,7 @@ class _FriendRequestsScreenState extends State<FriendRequestsScreen>
                 trailing: OutlinedButton(
                   onPressed: () => _cancelRequest(request),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
+                    foregroundColor: AppTheme.coral,
                   ),
                   child: const Text('Cancel'),
                 ),

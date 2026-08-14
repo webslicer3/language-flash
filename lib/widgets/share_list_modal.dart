@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/friend_models.dart';
 import '../services/friend_service.dart';
+import '../theme/app_theme.dart';
 
 class ShareListModal extends StatefulWidget {
   final String listId;
@@ -86,7 +87,7 @@ class _ShareListModalState extends State<ShareListModal> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('List shared with ${friend.name}!'),
-            backgroundColor: Colors.green,
+            backgroundColor: AppTheme.mint,
           ),
         );
         Navigator.of(context).pop();
@@ -94,7 +95,7 @@ class _ShareListModalState extends State<ShareListModal> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Failed to share list. Please try again.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.coral,
           ),
         );
       }
@@ -103,7 +104,7 @@ class _ShareListModalState extends State<ShareListModal> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error sharing list: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -123,7 +124,7 @@ class _ShareListModalState extends State<ShareListModal> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.blue,
+              color: AppTheme.indigo,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
             ),
             child: Row(
@@ -176,7 +177,7 @@ class _ShareListModalState extends State<ShareListModal> {
                           children: [
                             Text(
                               _error!,
-                              style: const TextStyle(color: Colors.red),
+                              style: const TextStyle(color: AppTheme.coral),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 16),
@@ -212,7 +213,7 @@ class _ShareListModalState extends State<ShareListModal> {
                                 margin: const EdgeInsets.symmetric(vertical: 4),
                                 child: ListTile(
                                   leading: CircleAvatar(
-                                    backgroundColor: Colors.blue,
+                                    backgroundColor: AppTheme.indigo,
                                     backgroundImage: friend.profileImageUrl != null && friend.profileImageUrl!.startsWith('http')
                                         ? NetworkImage(friend.profileImageUrl!)
                                         : null,
@@ -231,7 +232,7 @@ class _ShareListModalState extends State<ShareListModal> {
                                   trailing: ElevatedButton(
                                     onPressed: () => _shareList(friend),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.blue,
+                                      backgroundColor: AppTheme.indigo,
                                       foregroundColor: Colors.white,
                                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                     ),

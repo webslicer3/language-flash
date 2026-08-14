@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import '../services/friend_service.dart';
 import '../models/friend_models.dart';
+import '../theme/app_theme.dart';
 
 class FriendSearchScreen extends StatefulWidget {
   const FriendSearchScreen({super.key});
@@ -58,7 +59,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error searching users: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.coral,
           ),
         );
       }
@@ -78,14 +79,14 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Friend request sent!'),
-          backgroundColor: Colors.green,
+          backgroundColor: AppTheme.mint,
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Failed to send friend request. The user may not exist or you may already be friends.'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -111,7 +112,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Friend request cancelled'),
-            backgroundColor: Colors.orange,
+            backgroundColor: AppTheme.amber,
           ),
         );
         await _searchUsers();
@@ -119,7 +120,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Failed to cancel friend request.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.coral,
           ),
         );
       }
@@ -135,8 +136,6 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Find Friends'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
       ),
       body: Column(
         children: [
@@ -246,7 +245,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: ListTile(
             leading: CircleAvatar(
-              backgroundColor: Colors.blue,
+              backgroundColor: AppTheme.indigo,
               backgroundImage: user.profileImageUrl != null && user.profileImageUrl!.startsWith('http')
                   ? NetworkImage(user.profileImageUrl!)
                   : null,
@@ -285,7 +284,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
                 : ElevatedButton(
                     onPressed: () => _sendFriendRequest(user.username),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
+                      backgroundColor: AppTheme.indigo,
                       foregroundColor: Colors.white,
                     ),
                     child: const Text('Add Friend'),

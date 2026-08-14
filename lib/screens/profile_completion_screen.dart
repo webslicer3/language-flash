@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
 import '../models/languages.dart';
 import '../main.dart';
+import '../theme/app_theme.dart';
 
 class ProfileCompletionScreen extends StatefulWidget {
   const ProfileCompletionScreen({super.key});
@@ -102,7 +103,7 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: ${e.toString()}'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.coral,
           ),
         );
       }
@@ -125,7 +126,7 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.blue.shade500,
+      backgroundColor: AppTheme.indigo,
       body: Center(
         child: SingleChildScrollView(
           child: Container(
@@ -248,7 +249,7 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
                     onPressed: _canSubmit() ? _submitForm : null,
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      backgroundColor: _canSubmit() ? Colors.blue : Colors.grey.shade400,
+                      backgroundColor: _canSubmit() ? AppTheme.indigo : Colors.grey.shade400,
                     ),
                     child: _isLoading
                         ? const CircularProgressIndicator()

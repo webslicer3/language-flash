@@ -5,6 +5,7 @@ import '../models/enums.dart';
 import '../utils/word_fields.dart';
 import '../widgets/quiz_options_modal.dart';
 import 'quiz_debrief_screen.dart';
+import '../theme/app_theme.dart';
 
 class QuizScreen extends StatefulWidget {
   final String listId;
@@ -63,7 +64,7 @@ class _QuizScreenState extends State<QuizScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('You must be logged in to take a quiz.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.coral,
           ),
         );
         return;
@@ -120,7 +121,7 @@ class _QuizScreenState extends State<QuizScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error loading words: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -185,7 +186,7 @@ class _QuizScreenState extends State<QuizScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error updating word difficulty: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.coral,
         ),
       );
     }
@@ -231,8 +232,6 @@ class _QuizScreenState extends State<QuizScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.listTitle),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -307,7 +306,7 @@ class _QuizScreenState extends State<QuizScreen> {
                                 : (_currentIndex + 1) / _totalQuestions,
                             backgroundColor: Colors.grey.shade200,
                             valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.blue.shade400),
+                                AppTheme.indigo),
                           ),
                           const SizedBox(height: 8),
                           Text(
@@ -390,13 +389,13 @@ class _QuizScreenState extends State<QuizScreen> {
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
                                 color: _isCorrect
-                                    ? Colors.green.shade50
-                                    : Colors.red.shade50,
+                                    ? AppTheme.mintLight
+                                    : AppTheme.coralLight,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: _isCorrect
-                                      ? Colors.green.shade200
-                                      : Colors.red.shade200,
+                                      ? AppTheme.mintMid
+                                      : AppTheme.coralMid,
                                   width: 1,
                                 ),
                               ),
@@ -407,8 +406,8 @@ class _QuizScreenState extends State<QuizScreen> {
                                         ? Icons.check_circle
                                         : Icons.error,
                                     color: _isCorrect
-                                        ? Colors.green
-                                        : Colors.red,
+                                        ? AppTheme.mint
+                                        : AppTheme.coral,
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
@@ -418,8 +417,8 @@ class _QuizScreenState extends State<QuizScreen> {
                                           : 'Correct answer: $_currentAnswer',
                                       style: TextStyle(
                                         color: _isCorrect
-                                            ? Colors.green.shade700
-                                            : Colors.red.shade700,
+                                            ? AppTheme.mintDark
+                                            : AppTheme.coralDark,
                                         fontSize: 16,
                                       ),
                                     ),
@@ -437,7 +436,7 @@ class _QuizScreenState extends State<QuizScreen> {
                       bottom: 24,
                       child: FloatingActionButton(
                         onPressed: _checkAnswer,
-                        backgroundColor: Colors.blue,
+                        backgroundColor: AppTheme.indigo,
                         child: const Icon(
                           Icons.check,
                           color: Colors.white,

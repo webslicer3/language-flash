@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'list_details_screen.dart';
+import '../theme/app_theme.dart';
 
 class DebriefScreen extends StatelessWidget {
   final String listId;
@@ -26,8 +27,6 @@ class DebriefScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Review Complete'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
         centerTitle: true,
         automaticallyImplyLeading: false,
       ),
@@ -69,9 +68,9 @@ class DebriefScreen extends StatelessWidget {
                         const SizedBox(height: 16),
                         _buildStatRow('Cards Reviewed', reviewedCount.toString()),
                         const Divider(),
-                        _buildStatRow('Hard', hardCount.toString(), color: Colors.red),
-                        _buildStatRow('Good', goodCount.toString(), color: Colors.orange),
-                        _buildStatRow('Easy', easyCount.toString(), color: Colors.green),
+                        _buildStatRow('Hard', hardCount.toString(), color: AppTheme.coral),
+                        _buildStatRow('Good', goodCount.toString(), color: AppTheme.amber),
+                        _buildStatRow('Easy', easyCount.toString(), color: AppTheme.mint),
                       ],
                     ),
                   ),
@@ -100,7 +99,7 @@ class DebriefScreen extends StatelessWidget {
                       Navigator.of(context).pop();
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
+                      backgroundColor: AppTheme.indigo,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
                     ),

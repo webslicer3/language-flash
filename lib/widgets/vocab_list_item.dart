@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:languageflash/screens/vocab_list_screen.dart';
+import '../theme/app_theme.dart';
 
 class VocabListItem extends StatelessWidget {
   final String id;
@@ -31,7 +32,7 @@ class VocabListItem extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(
-              foregroundColor: Colors.red,
+              foregroundColor: AppTheme.coral,
             ),
             child: const Text('Delete'),
           ),
@@ -95,7 +96,7 @@ class VocabListItem extends StatelessWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        color: Colors.red,
+        color: AppTheme.coral,
         child: const Icon(
           Icons.delete_outline,
           color: Colors.white,

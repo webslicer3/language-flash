@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../utils/word_fields.dart';
+import '../theme/app_theme.dart';
 
 class WordCard extends StatefulWidget {
   final Map<String, dynamic> word;
@@ -80,7 +81,7 @@ class _WordCardState extends State<WordCard> {
                             ' (v)',
                             style: TextStyle(
                               fontSize: 16,
-                              color: Colors.blue.shade700,
+                              color: AppTheme.indigoDark,
                               fontWeight: FontWeight.w500,
                             ),
                           ),

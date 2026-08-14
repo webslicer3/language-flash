@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../screens/quiz_screen.dart';
 import '../models/enums.dart';
+import '../theme/app_theme.dart';
 
 class QuizOptionsModal extends StatefulWidget {
   final String listId;
@@ -197,7 +198,7 @@ class _QuizOptionsModalState extends State<QuizOptionsModal> {
                 ),
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.green,
+                backgroundColor: AppTheme.mint,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(

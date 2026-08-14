@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/vocab_list_card.dart';
 import '../widgets/create_list_modal.dart';
 import 'list_details_screen.dart';
+import '../theme/app_theme.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -135,10 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Vocab Lists',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w500)),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
+        title: const Text('My Vocab Lists'),
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
@@ -245,7 +243,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 TextButton(
                                   onPressed: () => Navigator.pop(context, true),
                                   style: TextButton.styleFrom(
-                                    foregroundColor: Colors.red,
+                                    foregroundColor: AppTheme.coral,
                                   ),
                                   child: const Text('Delete'),
                                 ),
@@ -295,7 +293,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         background: Container(
                           alignment: Alignment.centerRight,
                           padding: const EdgeInsets.only(right: 20),
-                          color: Colors.red,
+                          color: AppTheme.coral,
                           child: const Icon(
                             Icons.delete_outline,
                             color: Colors.white,

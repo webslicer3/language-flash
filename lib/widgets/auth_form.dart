@@ -5,6 +5,7 @@ import '../models/languages.dart';
 import '../screens/profile_completion_screen.dart';
 import '../main.dart';
 import 'dart:async';
+import '../theme/app_theme.dart';
 
 class AuthForm extends StatefulWidget {
   final bool isLogin;
@@ -122,7 +123,7 @@ class _AuthFormState extends State<AuthForm> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(_getErrorMessage(e.code)),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.coral,
           ),
         );
       }
@@ -132,7 +133,7 @@ class _AuthFormState extends State<AuthForm> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('An error occurred: ${e.toString()}'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.coral,
           ),
         );
       }
@@ -198,7 +199,7 @@ class _AuthFormState extends State<AuthForm> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Colors.blue, width: 2),
+                borderSide: const BorderSide(color: AppTheme.indigo, width: 2),
               ),
             ),
             keyboardType: TextInputType.emailAddress,
@@ -228,7 +229,7 @@ class _AuthFormState extends State<AuthForm> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Colors.blue, width: 2),
+                borderSide: const BorderSide(color: AppTheme.indigo, width: 2),
               ),
             ),
             obscureText: true,
@@ -303,7 +304,7 @@ class _AuthFormState extends State<AuthForm> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Colors.blue, width: 2),
+                borderSide: const BorderSide(color: AppTheme.indigo, width: 2),
               ),
             ),
             keyboardType: TextInputType.emailAddress,
@@ -333,7 +334,7 @@ class _AuthFormState extends State<AuthForm> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Colors.blue, width: 2),
+                borderSide: const BorderSide(color: AppTheme.indigo, width: 2),
               ),
             ),
             obscureText: true,
@@ -362,7 +363,7 @@ class _AuthFormState extends State<AuthForm> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Colors.blue, width: 2),
+                borderSide: const BorderSide(color: AppTheme.indigo, width: 2),
               ),
             ),
             obscureText: true,
