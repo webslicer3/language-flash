@@ -149,7 +149,8 @@ class _NotificationGateState extends State<NotificationGate> {
     
     // Handle notification taps when app is opened from background
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      print('App opened from background notification:  [33m${message.messageId} [0m');
+      if (!mounted) return;
+      print('App opened from background notification: ${message.messageId}');
       print('Message data: ${message.data}');
       final screen = message.data['screen'];
       if (screen == 'friendRequests') {
@@ -181,7 +182,7 @@ class _NotificationGateState extends State<NotificationGate> {
     
     // Check if app was opened from a notification when it was terminated
     final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
-    if (initialMessage != null) {
+    if (initialMessage != null && mounted) {
       print('App opened from terminated state by notification: ${initialMessage.messageId}');
       print('Initial message data: ${initialMessage.data}');
       final screen = initialMessage.data['screen'];

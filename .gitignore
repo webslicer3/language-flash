@@ -53,3 +53,5 @@ lib/firebase_options.dart
 
 # environment variables
 .env
+.claude/worktrees/
+.claude/settings.local.json
