@@ -56,6 +56,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
   bool _isAdmin = false;
   bool _isListStarred = false;
   String? _listLanguage;
+  String? _listLanguageCode;
 
   @override
   void initState() {
@@ -104,6 +105,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
     if (doc.exists) {
       setState(() {
         _listLanguage = doc.data()?['language'] as String?;
+        _listLanguageCode = doc.data()?['languageCode'] as String?;
       });
     }
   }
@@ -872,8 +874,14 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
+              Container(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    bottom: BorderSide(color: AppTheme.hairline),
+                  ),
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -997,7 +1005,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                       )
                     : ListView.builder(
                         controller: _scrollController,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                         itemCount: words.length + (_isAddingWord ? 1 : 0),
                         itemBuilder: (context, index) {
                           if (_isAddingWord && index == words.length) {
@@ -1154,7 +1162,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                               }
                             },
                             child: Padding(
-                              padding: const EdgeInsets.only(bottom: 8.0),
+                              padding: const EdgeInsets.only(bottom: 10.0),
                               child: _isEditingWords
                                 ? Card(
                                     child: Padding(
@@ -1239,18 +1247,31 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                                     listId: widget.listId,
                                     word: wordData,
                                     userId: _currentUserId,
+                                    languageCode: _listLanguageCode,
+                                    language: _listLanguage,
                                   ),
                             ),
                           );
                         },
                       ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    children: [
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    top: BorderSide(color: AppTheme.hairline),
+                  ),
+                  boxShadow: AppTheme.shadowLifted,
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                       if (widget.userId != null && widget.userId != FirebaseAuth.instance.currentUser!.uid) ...[
                         FilledButton.icon(
                           onPressed: () async {
@@ -1359,7 +1380,9 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                         ),
                       ),
                       ],
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

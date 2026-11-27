@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/services.dart';
 import '../utils/word_fields.dart';
 import '../theme/app_theme.dart';
+import '../theme/motion.dart';
+import '../services/tts_service.dart';
 
 class WordCard extends StatefulWidget {
   final Map<String, dynamic> word;
@@ -9,12 +11,20 @@ class WordCard extends StatefulWidget {
   final String listId;
   final String userId;
 
+  /// ISO 639-1 code of the list's target language (preferred for TTS).
+  final String? languageCode;
+
+  /// Human-readable target language name (TTS fallback).
+  final String? language;
+
   const WordCard({
     super.key,
     required this.word,
     required this.wordId,
     required this.listId,
     required this.userId,
+    this.languageCode,
+    this.language,
   });
 
   @override
@@ -24,85 +34,141 @@ class WordCard extends StatefulWidget {
 class _WordCardState extends State<WordCard> {
   bool _isExpanded = false;
 
+  static final BorderRadius _radius = BorderRadius.circular(14);
+
+  void _speak() {
+    HapticFeedback.selectionClick();
+    TtsService.instance.speak(
+      wordTarget(widget.word),
+      languageCode: widget.languageCode,
+      language: widget.language,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isVerb = widget.word['isVerb'] ?? false;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: Colors.grey.shade200,
-          width: 1,
-        ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: _radius,
+        boxShadow: AppTheme.shadowSoft,
       ),
-      child: InkWell(
-        onTap: () => setState(() => _isExpanded = !_isExpanded),
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+      child: ClipRRect(
+        borderRadius: _radius,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => setState(() => _isExpanded = !_isExpanded),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    flex: 1,
-                    child: Text(
-                      wordNative(widget.word),
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey.shade700,
-                      ),
-                      softWrap: true,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 1,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            wordTarget(widget.word),
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w500,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  wordTarget(widget.word),
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.ink,
+                                  ),
+                                  softWrap: true,
+                                ),
+                                if (isVerb) _buildVerbPill(),
+                              ],
                             ),
-                            softWrap: true,
-                          ),
+                            const SizedBox(height: 2),
+                            Text(
+                              wordNative(widget.word),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                color: AppTheme.inkMuted,
+                              ),
+                              softWrap: true,
+                            ),
+                          ],
                         ),
-                        if (isVerb)
-                          Text(
-                            ' (v)',
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: AppTheme.indigoDark,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        onPressed: _speak,
+                        tooltip: 'Pronounce',
+                        icon: const Icon(Icons.volume_up_rounded),
+                        iconSize: 20,
+                        color: AppTheme.indigo,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 36,
+                          height: 36,
+                        ),
+                      ),
+                    ],
+                  ),
+                  AnimatedSize(
+                    duration: Motion.base,
+                    curve: Motion.enter,
+                    alignment: Alignment.topCenter,
+                    child:
+                        (_isExpanded && isVerb)
+                            ? Padding(
+                              padding: const EdgeInsets.only(top: 10, right: 8),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  _buildTenseColumn(
+                                    'Past',
+                                    widget.word['past'],
+                                  ),
+                                  _buildTenseColumn(
+                                    'Present',
+                                    widget.word['present'],
+                                  ),
+                                  _buildTenseColumn(
+                                    'Future',
+                                    widget.word['future'],
+                                  ),
+                                ],
+                              ),
+                            )
+                            : const SizedBox(width: double.infinity),
                   ),
                 ],
               ),
-              if (_isExpanded && isVerb) ...[
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _buildTenseColumn('Past', widget.word['past']),
-                    _buildTenseColumn('Present', widget.word['present']),
-                    _buildTenseColumn('Future', widget.word['future']),
-                  ],
-                ),
-              ],
-            ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVerbPill() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppTheme.indigoLight,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: const Text(
+        'verb',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: AppTheme.indigoDark,
         ),
       ),
     );
@@ -114,20 +180,18 @@ class _WordCardState extends State<WordCard> {
       children: [
         Text(
           label,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 12,
-            color: Colors.grey.shade600,
+            color: AppTheme.inkMuted,
             fontWeight: FontWeight.w500,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           value ?? '-',
-          style: const TextStyle(
-            fontSize: 16,
-          ),
+          style: const TextStyle(fontSize: 16, color: AppTheme.ink),
         ),
       ],
     );
   }
-} 
+}

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:openai_dart/openai_dart.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'dart:convert';
+import 'package:cloud_functions/cloud_functions.dart';
 import '../models/languages.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -21,45 +19,9 @@ class _ListBuilderScreenState extends State<ListBuilderScreen> {
   final TextEditingController _topicController = TextEditingController();
   final List<Map<String, String>> _suggestedWords = [];
   bool _isLoading = false;
-  OpenAIClient? _openAIClient;
   final Set<String> _allGeneratedWords = {};
 
-  @override
-  void initState() {
-    super.initState();
-    _initOpenAI();
-  }
-
-  void _initOpenAI() {
-    final apiKey = dotenv.env['OPENAI_API_KEY'];
-    if (apiKey != null && apiKey.isNotEmpty) {
-      _openAIClient = OpenAIClient(
-        apiKey: apiKey,
-        organization: null,
-      );
-    } else {
-      debugPrint('OpenAI API key not found in .env');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('OpenAI API key not found. Please check your .env file.'),
-            backgroundColor: AppTheme.coral,
-          ),
-        );
-      }
-    }
-  }
-
   Future<void> _generateWords() async {
-    if (_openAIClient == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('OpenAI API key is not configured. Please check your .env file.'),
-          backgroundColor: AppTheme.coral,
-        ),
-      );
-      return;
-    }
     if (_selectedLanguage == null || _topicController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select a language and enter a topic.')),
@@ -79,84 +41,21 @@ class _ListBuilderScreenState extends State<ListBuilderScreen> {
       final selectedWords = _suggestedWords.where((w) => w['selected'] == 'true').toList();
       // Prepare exclusion list for the AI prompt
       final excludeWords = _allGeneratedWords.toList();
-      final excludeWordsString = excludeWords.isNotEmpty
-          ? '\n\nPlease do not include any of the following words: ${excludeWords.join(", ")}'
-          : '';
 
-      final bool isGeneratingMore = selectedWords.isNotEmpty;
-      String prompt;
-
-      if (isGeneratingMore) {
-        final existingWords = selectedWords.map(wordTarget).join(', ');
-        prompt = '''You are a language learning assistant helping users build topic-specific vocabulary lists.
-
-The list already contains the following words: $existingWords
-
-Your task is to generate a list of 30 commonly used and practical vocabulary words in the category of "${_topicController.text.trim()}" in ${_selectedLanguage!}.
-
-These words should follow on from the words already contained in the list.
-
-Each word should be:
-- Directly related to the topic (avoid generic or unrelated words).
-- Appropriate for learners at the beginner to intermediate level.
-- A single word or short common phrase (not full sentences).
-
-For each word, provide its English translation.
-
-If you are providing parts of verbs, provide the infinitive form, and make sure the english translation says "to eat" or "to go" or "i eat" or "i go" so it's clear what the word is.
-
-Respond with ONLY a valid JSON array of 30 objects. Each object must contain exactly two keys: "target" and "native". Do not include any explanations, headers, or formatting outside of this JSON array.$excludeWordsString
-
-Example format:
-[
-  {"target": "bonjour", "native": "hello"},
-  {"target": "au revoir", "native": "goodbye"}
-]''';
-      } else {
-        prompt = '''You are a language learning assistant helping users build topic-specific vocabulary lists.
-
-Your task is to generate a list of 30 commonly used and practical vocabulary words in the category of "${_topicController.text.trim()}" in ${_selectedLanguage!}.
-
-Each word should be:
-- Directly related to the topic (avoid generic or unrelated words).
-- Appropriate for learners at the beginner to intermediate level.
-- A single word or short common phrase (not full sentences).
-
-For each word, provide its English translation.
-
-If you are providing parts of verbs, provide the infinitive form, and make sure the english translation says "to eat" or "to go" or "i eat" or "i go" so it's clear what the word is.
-
-Respond with ONLY a valid JSON array of 30 objects. Each object must contain exactly two keys: "target" and "native". Do not include any explanations, headers, or formatting outside of this JSON array.$excludeWordsString
-
-Example format:
-[
-  {"target": "bonjour", "native": "hello"},
-  {"target": "au revoir", "native": "goodbye"}
-]''';
-      }
-
-      final response = await _openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-3.5-turbo'),
-          messages: [
-            ChatCompletionMessage.user(
-              content: ChatCompletionUserMessageContent.string(prompt),
-            ),
-          ],
-          temperature: 0.7,
-        ),
+      // Generation happens server-side (Cloud Function holds the API key and
+      // enforces a per-user daily quota); the client never sees the key.
+      final callable = FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('generateVocabList');
+      final result = await callable.call<Map<String, dynamic>>({
+        'language': _selectedLanguage!,
+        'topic': _topicController.text.trim(),
+        'excludeWords': excludeWords,
+      });
+      final List<Map<String, dynamic>> words =
+          List<Map<String, dynamic>>.from(
+        (result.data['words'] as List? ?? const [])
+            .map((w) => Map<String, dynamic>.from(w as Map)),
       );
-
-      final content = response.choices.first.message.content;
-      debugPrint('==== RAW API CONTENT START ====');
-      debugPrint(content ?? 'No content');
-      debugPrint('==== RAW API CONTENT END ====');
-
-      if (content == null) {
-        throw Exception('No text content in OpenAI response');
-      }
-
-      final List<Map<String, dynamic>> words = _parseWordsFromResponse(content);
       setState(() {
         // Add new words (all start as checked)
         selectedWords.addAll(words.map((w) => {
@@ -168,39 +67,27 @@ Example format:
         _suggestedWords.clear();
         _suggestedWords.addAll(selectedWords);
       });
+    } on FirebaseFunctionsException catch (e) {
+      debugPrint('Generation failed: ${e.code} ${e.message}');
+      if (!mounted) return;
+      final message = switch (e.code) {
+        'resource-exhausted' =>
+          e.message ?? 'Daily AI limit reached. Try again tomorrow.',
+        'unauthenticated' => 'Please sign in again to generate words.',
+        _ => 'Word generation failed. Please try again.',
+      };
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: AppTheme.coral),
+      );
     } catch (e, stackTrace) {
       debugPrint('Error generating words: $e');
       debugPrint('Stack trace: $stackTrace');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to generate words: $e')),
+        const SnackBar(content: Text('Failed to generate words. Please try again.')),
       );
     } finally {
       setState(() => _isLoading = false);
-    }
-  }
-
-  List<Map<String, dynamic>> _parseWordsFromResponse(String content) {
-    try {
-      final start = content.indexOf('[');
-      final end = content.lastIndexOf(']');
-      if (start != -1 && end != -1 && end > start) {
-        final jsonString = content.substring(start, end + 1);
-        debugPrint('Attempting to parse JSON: $jsonString');
-        final decoded = jsonDecode(jsonString);
-        if (decoded is List) {
-          return List<Map<String, dynamic>>.from(decoded);
-        }
-      }
-      debugPrint('No JSON array found, trying to parse entire response');
-      final decoded = jsonDecode(content);
-      if (decoded is List) {
-        return List<Map<String, dynamic>>.from(decoded);
-      }
-      throw Exception('Response is not a valid JSON array');
-    } catch (e) {
-      debugPrint('Failed to parse JSON: $e');
-      rethrow;
     }
   }
 

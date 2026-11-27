@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'widgets/fade_indexed_stack.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'dart:io';
 import 'firebase_options.dart';
 import 'theme/app_theme.dart';
@@ -32,13 +33,6 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Load environment variables
-  try {
-    await dotenv.load();
-    print('Successfully loaded .env file');
-  } catch (e) {
-    print('Error loading .env file: $e');
-  }
   
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
@@ -294,17 +288,17 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _selectedIndex = 0;
 
-  final List<Widget> _screens = [
-    const DashboardScreen(),
-    const HomeScreen(),
-    const ListBuilderScreen(),
-    ProfileScreen(),
+  final List<Widget Function()> _screens = [
+    () => const DashboardScreen(),
+    () => const HomeScreen(),
+    () => const ListBuilderScreen(),
+    () => ProfileScreen(),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _screens[_selectedIndex],
+      body: FadeIndexedStack(index: _selectedIndex, builders: _screens),
       bottomNavigationBar: StreamBuilder<int>(
         stream: FriendService.getPendingRequestCount(),
         builder: (context, snapshot) {
@@ -312,6 +306,7 @@ class _MainScreenState extends State<MainScreen> {
           return NavigationBar(
             selectedIndex: _selectedIndex,
             onDestinationSelected: (index) {
+              if (index != _selectedIndex) HapticFeedback.selectionClick();
               setState(() => _selectedIndex = index);
             },
             destinations: [

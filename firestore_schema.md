@@ -77,6 +77,9 @@ This schema supports vocab lists, flashcards (including verbs with tense support
 | gender        | string    | Optional (e.g., "m", "f", "n")          |
 | hardness      | number    | Difficulty level (1-20)                 |
 | createdAt     | timestamp | When the word was added to the list     |
+| lastReviewed  | timestamp | Last flashcard rating (used by Daily Smart Review staleness ranking) |
+| example       | string    | AI-generated example sentence in the target language (cached; generated once via gpt-4o-mini) |
+| exampleTranslation | string | Translation of `example` into the native language |
 
 ---
 

@@ -41,14 +41,14 @@ dependencies:
   intl: ^0.20.2
   file_saver: ^0.2.14
   file_picker: ^10.1.2
-  openai_dart: ^0.4.5
-  flutter_dotenv: ^5.2.1
   shared_preferences: ^2.5.3
   image_picker: ^1.1.2
   firebase_messaging: ^15.2.9
   flutter_local_notifications: ^19.3.0
   http: ^1.4.0
   google_fonts: ^8.2.1
+  flutter_tts: ^4.2.5
+  cloud_functions: ^5.6.2
   
   
   
@@ -84,7 +84,6 @@ flutter:
 
   assets:
     - assets/templates/vocab_template.csv
-    - .env
     - assets/languageflash-icon.png
 
   # An image asset can refer to one or more resolution-specific "variants", see

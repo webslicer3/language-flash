@@ -1,5 +1,7 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'page_transitions.dart';
 
 /// Central design system for LanguageFlash.
 ///
@@ -27,6 +29,22 @@ class AppTheme {
   static const Color coralDark = Color(0xFFB91C1C);
   static const Color amberDark = Color(0xFFB45309);
 
+  // Elevation scale (use these instead of ad-hoc boxShadows)
+  /// Resting surfaces: rows, section cards.
+  static const List<BoxShadow> shadowSoft = [
+    BoxShadow(color: Color(0x0F1E1B33), blurRadius: 12, offset: Offset(0, 3)),
+    BoxShadow(color: Color(0x0A1E1B33), blurRadius: 2, offset: Offset(0, 1)),
+  ];
+
+  /// Raised surfaces: flashcards, docked action trays.
+  static const List<BoxShadow> shadowLifted = [
+    BoxShadow(color: Color(0x1F1E1B33), blurRadius: 28, offset: Offset(0, 10)),
+    BoxShadow(color: Color(0x0F1E1B33), blurRadius: 6, offset: Offset(0, 2)),
+  ];
+
+  /// Hairline used to separate docked zones (headers, trays).
+  static const Color hairline = Color(0x141E1B33);
+
   static ColorScheme get _scheme => ColorScheme.fromSeed(
         seedColor: indigo,
         brightness: Brightness.light,
@@ -49,6 +67,15 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: surfaceTint,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: SharedAxisPageTransitionsBuilder(),
+          TargetPlatform.macOS: SharedAxisPageTransitionsBuilder(),
+          TargetPlatform.windows: SharedAxisPageTransitionsBuilder(),
+          TargetPlatform.linux: SharedAxisPageTransitionsBuilder(),
+        },
+      ),
       textTheme: baseText.copyWith(
         displayLarge: display.copyWith(fontSize: 40),
         displayMedium: display.copyWith(fontSize: 32),

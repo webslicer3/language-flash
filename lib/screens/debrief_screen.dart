@@ -31,7 +31,10 @@ class DebriefScreen extends StatelessWidget {
         automaticallyImplyLeading: false,
       ),
       body: FutureBuilder<DocumentSnapshot>(
-        future: FirebaseFirestore.instance
+        // Cross-list decks (Daily Smart Review) have no single list.
+        future: listId.isEmpty
+            ? null
+            : FirebaseFirestore.instance
             .collection('users')
             .doc(FirebaseAuth.instance.currentUser?.uid)
             .collection('vocabLists')
@@ -75,6 +78,7 @@ class DebriefScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (listId.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 Card(
                   child: Padding(
@@ -92,6 +96,7 @@ class DebriefScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                ],
                 const Spacer(),
                 Center(
                   child: ElevatedButton(
@@ -103,7 +108,7 @@ class DebriefScreen extends StatelessWidget {
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
                     ),
-                    child: const Text('Back to List'),
+                    child: Text(listId.isEmpty ? 'Done' : 'Back to List'),
                   ),
                 ),
               ],

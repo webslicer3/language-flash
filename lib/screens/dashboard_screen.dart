@@ -10,6 +10,10 @@ import 'profile_completion_screen.dart';
 import 'profile_screen.dart';
 import 'dart:ui';
 import '../theme/app_theme.dart';
+import '../theme/motion.dart';
+import '../services/smart_review_service.dart';
+import 'flashcard_details_screen.dart';
+import 'package:flutter/services.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -371,7 +375,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
+              const _SmartReviewCard(),
+              const SizedBox(height: 16),
               _SectionCard(
                 title: '',
                 child: Column(
@@ -718,8 +724,7 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+    return _ElevatedSurface(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
         child: Column(
@@ -763,6 +768,36 @@ class _StatCard extends StatelessWidget {
   }
 }
 
+/// White resting surface on the app's elevation scale (shadowSoft, r16).
+/// Replaces the bordered [Card] so section cards lift off the tinted
+/// scaffold instead of melting into it.
+class _ElevatedSurface extends StatelessWidget {
+  final Widget child;
+  const _ElevatedSurface({required this.child});
+
+  static final BorderRadius _radius = BorderRadius.circular(16);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: _radius,
+          boxShadow: AppTheme.shadowSoft,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: _radius,
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 class _SectionCard extends StatelessWidget {
   final String title;
   final Widget child;
@@ -770,8 +805,7 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8, top: 0, left: 0, right: 0),
+    return _ElevatedSurface(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: Column(
@@ -837,3 +871,116 @@ class _CommunityListRow extends StatelessWidget {
     );
   }
 } 
+
+/// Prominent entry point for the Daily Smart Review cross-list deck.
+class _SmartReviewCard extends StatefulWidget {
+  const _SmartReviewCard();
+
+  @override
+  State<_SmartReviewCard> createState() => _SmartReviewCardState();
+}
+
+class _SmartReviewCardState extends State<_SmartReviewCard> {
+  bool _loading = false;
+
+  Future<void> _open() async {
+    if (_loading) return;
+    HapticFeedback.lightImpact();
+    setState(() => _loading = true);
+    try {
+      final deck = await SmartReviewService.buildDeck();
+      if (!mounted) return;
+      if (deck.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Add some words to a list first.')),
+        );
+        return;
+      }
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FlashcardDetailsScreen(
+            listId: '',
+            listTitle: 'Smart Review',
+            deck: deck,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Couldn't build your review deck: $e")),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(18);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: const LinearGradient(
+          colors: [AppTheme.indigo, AppTheme.indigoDark],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: AppTheme.shadowLifted,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _open,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 14, 18),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 28),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Review due words',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Your ${SmartReviewService.deckSize} hardest words across all lists',
+                        style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.8)),
+                      ),
+                    ],
+                  ),
+                ),
+                AnimatedSwitcher(
+                  duration: Motion.fast,
+                  child: _loading
+                      ? const SizedBox(
+                          key: ValueKey('loading'),
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                        )
+                      : const Icon(Icons.arrow_forward_rounded, key: ValueKey('arrow'), color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
