@@ -20,6 +20,7 @@ This schema supports vocab lists, flashcards (including verbs with tense support
 | showVerbOption     | boolean   | User preference for verb display       |
 | defaultPrivacy     | string    | Default privacy for new lists         |
 | activityDates      | array     | Array of dates user was active         |
+| srsMigration       | number    | FSRS backfill version applied to this user's words (1 = done) |
 | dailyPracticeCounts| map       | Daily practice counts for streaks      |
 | type               | string    | User type ('user' or 'admin')          |
 
@@ -75,9 +76,11 @@ This schema supports vocab lists, flashcards (including verbs with tense support
 | present       | string    | Present tense (if verb)                 |
 | future        | string    | Future tense (if verb)                  |
 | gender        | string    | Optional (e.g., "m", "f", "n")          |
-| hardness      | number    | Difficulty level (1-20)                 |
+| hardness      | number    | Difficulty 0-20 (10 = new). Derived from FSRS `srs.difficulty`; kept for sorting and legacy screens |
 | createdAt     | timestamp | When the word was added to the list     |
-| lastReviewed  | timestamp | Last flashcard rating (used by Daily Smart Review staleness ranking) |
+| lastReviewed  | timestamp | Last flashcard or quiz rating |
+| due           | timestamp | FSRS: when the word is next due. Top level so "Due today" is an indexed query |
+| srs           | map       | FSRS card state: `state` (1 learning, 2 review, 3 relearning), `step`, `stability` (days), `difficulty` (1-10), `lastReview`, `reps`, `lapses` |
 | example       | string    | AI-generated example sentence in the target language (cached; generated once via gpt-4o-mini) |
 | exampleTranslation | string | Translation of `example` into the native language |
 

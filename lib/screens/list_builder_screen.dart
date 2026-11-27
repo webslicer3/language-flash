@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/srs_service.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../models/languages.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -308,6 +309,7 @@ class _ListBuilderScreenState extends State<ListBuilderScreen> {
           ...word,
           'createdAt': FieldValue.serverTimestamp(),
           'hardness': 10,
+          ...SrsService.newWordFields(),
         });
       }
 

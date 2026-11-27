@@ -1,23 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/deck_word.dart';
+import 'srs_service.dart';
 
-enum Rating { hard, good, easy }
-
-extension RatingX on Rating {
-  String get label => switch (this) {
-        Rating.hard => 'Hard',
-        Rating.good => 'Good',
-        Rating.easy => 'Easy',
-      };
-
-  /// Same hardness rules the app has always used.
-  double apply(double old) => switch (this) {
-        Rating.easy => (old - 1.0).clamp(0, 20).toDouble(),
-        Rating.good => (old - 0.5).clamp(0, 20).toDouble(),
-        Rating.hard => (old + 1.5).clamp(0, 20).toDouble(),
-      };
-}
+export 'srs_service.dart' show Rating, RatingX;
 
 /// Optimistic persistence for flashcard ratings, with write coalescing.
 ///
@@ -41,12 +27,20 @@ class ReviewService {
     return "${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
   }
 
-  /// Fire-and-forget. Returns immediately.
-  static void recordReview(
+  /// Schedules the word with FSRS, updates it locally, and persists in the
+  /// background. Returns immediately with the scheduling result.
+  static SrsResult recordReview(
     DeckWord word,
-    double newHardness, {
+    Rating rating, {
     void Function(Object error)? onError,
   }) {
+    final result = SrsService.schedule(word.data, rating);
+    word.data
+      ..['due'] = result.due
+      ..['srs'] = result.srs
+      ..['hardness'] = result.hardness
+      ..['lastReviewed'] = Timestamp.now();
+
     final today = _today();
     _pendingPracticeCount++;
 
@@ -66,7 +60,9 @@ class ReviewService {
       final listDoc = userDoc.collection('vocabLists').doc(word.listId);
       final batch = db.batch()
         ..update(word.ref, {
-          'hardness': newHardness,
+          'hardness': result.hardness,
+          'due': result.due,
+          'srs': result.srs,
           'lastReviewed': FieldValue.serverTimestamp(),
         });
       if (writeActivityDate || practiceToFlush > 0) {
@@ -99,6 +95,7 @@ class ReviewService {
         onError?.call(e2);
       }
     });
+    return result;
   }
 
   /// Flush any batched practice counts. Call when leaving the review screen.

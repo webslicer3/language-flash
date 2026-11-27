@@ -6,11 +6,11 @@ import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 
-enum SwipeDirection { left, right, up }
+enum SwipeDirection { left, right, up, down }
 
 /// Tinder-style deck: the top card follows the finger, rotates around its
 /// bottom-centre, and on release either flings offscreen (rating) or springs
-/// back. Right = Easy, left = Hard, up = Good. Downward drags never commit.
+/// back. Right = Easy, left = Hard, up = Good, down = Again (didn't know).
 ///
 /// The next card renders underneath at 0.95 scale and grows to 1.0 as the top
 /// card departs. One GestureDetector carries both tap (flip) and pan (swipe);
@@ -47,7 +47,7 @@ class _SwipeableCardDeckState extends State<SwipeableCardDeck>
   static const double _rotationFactor = 0.26; // rad at a full card width
   static const double _flingVelocity = 700; // px/s
   static const double _horizontalCommit = 0.35; // of width
-  static const double _upCommit = 0.25; // of height
+  static const double _upCommit = 0.25; // of height (up and down)
 
   late final AnimationController _controller = AnimationController.unbounded(
     vsync: this,
@@ -124,10 +124,13 @@ class _SwipeableCardDeckState extends State<SwipeableCardDeck>
     } else {
       final fastUp = v.dy < -_flingVelocity;
       final farUp = _offset.dy < -h * _upCommit;
-      // Downward drags never commit (and a far-up drag thrown back down
-      // springs back too).
+      final fastDown = v.dy > _flingVelocity;
+      final farDown = _offset.dy > h * _upCommit;
+      // A far drag thrown back the other way springs back instead.
       if (fastUp || (farUp && v.dy <= _flingVelocity)) {
         dir = SwipeDirection.up;
+      } else if (fastDown || (farDown && v.dy >= -_flingVelocity)) {
+        dir = SwipeDirection.down;
       }
     }
 
@@ -182,9 +185,11 @@ class _SwipeableCardDeckState extends State<SwipeableCardDeck>
         target = Offset(dx, dy);
         break;
       case SwipeDirection.up:
+      case SwipeDirection.down:
+        final sign = dir == SwipeDirection.down ? 1.0 : -1.0;
         target = Offset(
           _offset.dx + (velocity.dx * 0.1).clamp(-w, w),
-          -(screen.height + h),
+          sign * (screen.height + h),
         );
         break;
     }
@@ -192,7 +197,11 @@ class _SwipeableCardDeckState extends State<SwipeableCardDeck>
     final speed = math.max(velocity.distance, 1600.0);
     final ms = (distance / speed * 1000).clamp(120.0, 320.0).round();
 
-    HapticFeedback.lightImpact();
+    if (dir == SwipeDirection.down) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.lightImpact();
+    }
     _mode = _Mode.flinging;
     _flingDir = dir;
     _animFrom = _offset;
@@ -230,7 +239,7 @@ class _SwipeableCardDeckState extends State<SwipeableCardDeck>
   double get _progress {
     if (_size == Size.zero) return 0;
     final hx = (_offset.dx.abs() / (_size.width * _horizontalCommit));
-    final hy = (-_offset.dy / (_size.height * _upCommit));
+    final hy = (_offset.dy.abs() / (_size.height * _upCommit));
     return math.max(hx, hy).clamp(0.0, 1.0);
   }
 
@@ -253,6 +262,10 @@ class _SwipeableCardDeckState extends State<SwipeableCardDeck>
         final goodO =
             !horizontalDominant && _offset.dy < 0
                 ? (-_offset.dy / (h * _upCommit)).clamp(0.0, 1.0)
+                : 0.0;
+        final againO =
+            !horizontalDominant && _offset.dy > 0
+                ? (_offset.dy / (h * _upCommit)).clamp(0.0, 1.0)
                 : 0.0;
         final nextScale = 0.95 + 0.05 * _progress;
 
@@ -282,6 +295,8 @@ class _SwipeableCardDeckState extends State<SwipeableCardDeck>
                       () => _rate(SwipeDirection.up),
                   const CustomSemanticsAction(label: 'Rate hard'):
                       () => _rate(SwipeDirection.left),
+                  const CustomSemanticsAction(label: "Didn't know it"):
+                      () => _rate(SwipeDirection.down),
                 },
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -309,7 +324,7 @@ class _SwipeableCardDeckState extends State<SwipeableCardDeck>
                           ),
                           _Badge(
                             label: 'HARD',
-                            color: AppTheme.coral,
+                            color: AppTheme.amber,
                             opacity: hardO,
                             alignment: const Alignment(0.85, -0.9),
                             angle: 0.25,
@@ -319,6 +334,14 @@ class _SwipeableCardDeckState extends State<SwipeableCardDeck>
                             color: AppTheme.indigo,
                             opacity: goodO,
                             alignment: const Alignment(0, 0.82),
+                            angle: 0,
+                          ),
+                          // Top of the card, clear of the thumb dragging down.
+                          _Badge(
+                            label: 'AGAIN',
+                            color: AppTheme.coral,
+                            opacity: againO,
+                            alignment: const Alignment(0, -0.85),
                             angle: 0,
                           ),
                         ],

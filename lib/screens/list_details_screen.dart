@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/srs_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/word_card.dart';
@@ -400,6 +401,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
         ...wordFieldsPayload(target: foreignWord, native: nativeWord),
         'createdAt': FieldValue.serverTimestamp(),
         'hardness': 10,
+        ...SrsService.newWordFields(),
         'isVerb': false,
       });
     }
@@ -762,7 +764,7 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                     context: context,
                     builder: (context) => AlertDialog(
                       title: const Text('Reset All Difficulties?'),
-                      content: const Text('This will set all word hardness values to 10 (neutral). Are you sure?'),
+                      content: const Text('This resets every word in this list to new: hardness back to 10 and its review schedule cleared. Are you sure?'),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.of(context).pop(false),
@@ -785,7 +787,10 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
                         .get();
                     final batch = FirebaseFirestore.instance.batch();
                     for (var doc in wordsSnapshot.docs) {
-                      batch.update(doc.reference, {'hardness': 10});
+                      batch.update(doc.reference, {
+                        'hardness': 10,
+                        ...SrsService.newWordFields(),
+                      });
                     }
                     await batch.commit();
                     if (!mounted) return;

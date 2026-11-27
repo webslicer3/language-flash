@@ -8,6 +8,7 @@ class DebriefScreen extends StatelessWidget {
   final String listId;
   final String listTitle;
   final int reviewedCount;
+  final int againCount;
   final int hardCount;
   final int easyCount;
   final int goodCount;
@@ -17,6 +18,7 @@ class DebriefScreen extends StatelessWidget {
     required this.listId,
     required this.listTitle,
     required this.reviewedCount,
+    this.againCount = 0,
     required this.hardCount,
     required this.easyCount,
     required this.goodCount,
@@ -71,8 +73,9 @@ class DebriefScreen extends StatelessWidget {
                         const SizedBox(height: 16),
                         _buildStatRow('Cards Reviewed', reviewedCount.toString()),
                         const Divider(),
-                        _buildStatRow('Hard', hardCount.toString(), color: AppTheme.coral),
-                        _buildStatRow('Good', goodCount.toString(), color: AppTheme.amber),
+                        _buildStatRow("Didn't know", againCount.toString(), color: AppTheme.coral),
+                        _buildStatRow('Hard', hardCount.toString(), color: AppTheme.amber),
+                        _buildStatRow('Good', goodCount.toString(), color: AppTheme.indigo),
                         _buildStatRow('Easy', easyCount.toString(), color: AppTheme.mint),
                       ],
                     ),

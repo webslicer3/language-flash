@@ -274,24 +274,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  /// Words with FSRS memory stability of 3+ weeks.
   Future<int> _fetchWordsPractisedToday() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return 0;
-    
     try {
-      int count = 0;
-      final listsSnapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .collection('vocabLists')
-          .get();
-      for (var listDoc in listsSnapshot.docs) {
-        final wordsSnapshot = await listDoc.reference.collection('words').where('hardness', isLessThan: 10).get();
-        count += wordsSnapshot.size;
-      }
-      return count;
+      return await SmartReviewService.masteredCount();
     } catch (e) {
-      print('Error fetching words practised: $e');
+      debugPrint('Error fetching mastered count: $e');
       return 0;
     }
   }
@@ -882,6 +870,7 @@ class _SmartReviewCard extends StatefulWidget {
 
 class _SmartReviewCardState extends State<_SmartReviewCard> {
   bool _loading = false;
+  late Future<int> _due = SmartReviewService.dueCount();
 
   Future<void> _open() async {
     if (_loading) return;
@@ -892,7 +881,7 @@ class _SmartReviewCardState extends State<_SmartReviewCard> {
       if (!mounted) return;
       if (deck.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Add some words to a list first.')),
+          const SnackBar(content: Text("Nothing due right now. You're all caught up!")),
         );
         return;
       }
@@ -901,11 +890,16 @@ class _SmartReviewCardState extends State<_SmartReviewCard> {
         MaterialPageRoute(
           builder: (_) => FlashcardDetailsScreen(
             listId: '',
-            listTitle: 'Smart Review',
+            listTitle: 'Due today',
             deck: deck,
           ),
         ),
       );
+      if (mounted) {
+        setState(() {
+          _due = SmartReviewService.dueCount();
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -954,13 +948,24 @@ class _SmartReviewCardState extends State<_SmartReviewCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Review due words',
+                        'Due today',
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        'Your ${SmartReviewService.deckSize} hardest words across all lists',
-                        style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.8)),
+                      FutureBuilder<int>(
+                        future: _due,
+                        builder: (context, snap) {
+                          final n = snap.data;
+                          final text = n == null
+                              ? 'Checking your schedule…'
+                              : n == 0
+                                  ? "All caught up. Nothing due"
+                                  : '$n word${n == 1 ? '' : 's'} due · ${SmartReviewService.deckSize} per session';
+                          return Text(
+                            text,
+                            style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.8)),
+                          );
+                        },
                       ),
                     ],
                   ),

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/srs_service.dart';
 
 /// A light, locally mutable word used by the flashcard deck.
 ///
@@ -57,6 +58,9 @@ class DeckWord {
 
   int get createdAtMs => (data['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
   int get lastReviewedMs => (data['lastReviewed'] as Timestamp?)?.millisecondsSinceEpoch ?? 0;
+
+  /// FSRS due time (falls back to a hardness-staggered "now" pre-migration).
+  int get dueMs => SrsService.dueMs(data);
 
   /// Unique across lists (word ids are only unique within a list).
   String get deckKey => '$ownerId/$listId/$id';

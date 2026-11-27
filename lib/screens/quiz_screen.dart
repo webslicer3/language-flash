@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../models/deck_word.dart';
 import '../models/enums.dart';
+import '../services/review_service.dart';
 import '../utils/word_fields.dart';
 import '../widgets/quiz_options_modal.dart';
 import 'quiz_debrief_screen.dart';
@@ -42,6 +44,7 @@ class _QuizScreenState extends State<QuizScreen> {
   String _currentAnswer = '';
   String _currentQuestion = '';
   bool _isQuestionWord = true;
+  final Map<String, DeckWord> _deckWords = {};
 
   @override
   void initState() {
@@ -51,6 +54,7 @@ class _QuizScreenState extends State<QuizScreen> {
 
   @override
   void dispose() {
+    if (_deckWords.isNotEmpty) ReviewService.flush(_deckWords.values.first);
     _answerController.dispose();
     _answerFocusNode.dispose();
     super.dispose();
@@ -145,49 +149,31 @@ class _QuizScreenState extends State<QuizScreen> {
     _answerFocusNode.requestFocus();
   }
 
-  void _checkAnswer() async {
+  void _checkAnswer() {
     final userAnswer = _answerController.text.trim().toLowerCase();
     final correctAnswer = _currentAnswer.toLowerCase();
     final isCorrect = userAnswer == correctAnswer;
     final currentWord = _words[_currentIndex];
-    final currentHardness = (currentWord.data()['hardness'] ?? 10).toDouble();
-    double newHardness;
-    if (isCorrect) {
-      newHardness = (currentHardness - 1.0).clamp(0, 20);
-    } else {
-      newHardness = (currentHardness + 1.5).clamp(0, 20);
-    }
-    try {
-      final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser?.uid;
-      if (ownerId == null) return;
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(ownerId)
-          .collection('vocabLists')
-          .doc(widget.listId)
-          .collection('words')
-          .doc(currentWord.id)
-          .update({'hardness': newHardness});
-      final now = DateTime.now();
-      final today = "${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
-      final userDoc = FirebaseFirestore.instance.collection('users').doc(ownerId);
-        await userDoc.set({
-          'activityDates': FieldValue.arrayUnion([today]),
-          'dailyPracticeCounts.$today': FieldValue.increment(1),
-        }, SetOptions(merge: true));
-        await FirebaseFirestore.instance
-          .collection('users')
-        .doc(ownerId)
-          .collection('vocabLists')
-          .doc(widget.listId)
-          .update({'lastAccessed': FieldValue.serverTimestamp()});
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error updating word difficulty: $e'),
-          backgroundColor: AppTheme.coral,
-        ),
+    final ownerId = widget.userId ?? FirebaseAuth.instance.currentUser?.uid;
+    if (ownerId != null) {
+      // One DeckWord per doc for the whole quiz, so infinite mode schedules
+      // from the latest FSRS state rather than the stale snapshot.
+      final word = _deckWords.putIfAbsent(
+        currentWord.id,
+        () => DeckWord.fromDoc(currentWord, ownerId: ownerId, listId: widget.listId),
+      );
+      ReviewService.recordReview(
+        word,
+        isCorrect ? Rating.good : Rating.again,
+        onError: (e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Couldn't save your progress. Check your connection."),
+              backgroundColor: AppTheme.coral,
+            ),
+          );
+        },
       );
     }
     setState(() {

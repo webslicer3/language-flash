@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/srs_service.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -217,6 +218,7 @@ class _CSVUploadModalState extends State<CSVUploadModal> {
           ...word,
           'createdAt': FieldValue.serverTimestamp(),
           'hardness': 10, // Default hardness value
+          ...SrsService.newWordFields(),
         });
       }
 

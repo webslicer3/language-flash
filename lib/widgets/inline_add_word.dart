@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/srs_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
@@ -212,6 +213,7 @@ class _InlineAddWordState extends State<InlineAddWord> with AutomaticKeepAliveCl
         ),
         'createdAt': FieldValue.serverTimestamp(),
         'hardness': 10,
+        ...SrsService.newWordFields(),
       };
 
       // Add verb-related fields if verb option is enabled and word is marked as verb

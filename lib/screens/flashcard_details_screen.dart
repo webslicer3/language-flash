@@ -37,7 +37,11 @@ class FlashcardDetailsScreen extends StatefulWidget {
 }
 
 class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> {
-  static const String _swipeHintPrefKey = 'flashcardSwipeHintCount';
+  // V2: the hint gained "down = didn't know", so show it again once.
+  static const String _swipeHintPrefKey = 'flashcardSwipeHintCountV2';
+
+  /// An "again" card comes back this many cards later in the same session.
+  static const int _relearnGap = 4;
   static const int _swipeHintTarget = 3;
 
   bool _isShowingFront = true;
@@ -47,6 +51,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> {
   int _correctCount = 0;
   int _reviewedCount = 0;
   bool _isLoading = true;
+  int _againCount = 0;
   int _hardCount = 0;
   int _easyCount = 0;
   int _goodCount = 0;
@@ -187,7 +192,8 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> {
         words.sort(byHardness);
         break;
       case 'Algorithm':
-        words.sort(byHardness);
+        // FSRS: most overdue first; light shuffle of the head for variety.
+        words.sort((a, b) => a.dueMs.compareTo(b.dueMs));
         final topN = (words.length * 0.1).ceil();
         if (topN > 1) {
           final top = words.sublist(0, topN)..shuffle();
@@ -229,15 +235,23 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> {
       SwipeDirection.right => Rating.easy,
       SwipeDirection.left => Rating.hard,
       SwipeDirection.up => Rating.good,
+      SwipeDirection.down => Rating.again,
     };
-    final newHardness = rating.apply(word.hardness);
 
-    // Optimistic: local state first, persistence in the background.
-    word.hardness = newHardness;
-    ReviewService.recordReview(word, newHardness, onError: _onWriteError);
+    // Optimistic: FSRS schedules and updates the word locally, persistence
+    // runs in the background.
+    ReviewService.recordReview(word, rating, onError: _onWriteError);
 
     setState(() {
       switch (rating) {
+        case Rating.again:
+          _againCount++;
+          // Relearn: show it again a few cards later in this session.
+          if (_words.length > 1) {
+            final at = (_currentIndex + 1 + _relearnGap).clamp(0, _words.length);
+            _words.insert(at, word);
+          }
+          break;
         case Rating.easy:
           _easyCount++;
           break;
@@ -249,12 +263,15 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> {
           break;
       }
       _reviewedCount++;
-      if (rating != Rating.hard) _correctCount++;
+      if (rating.recalled) _correctCount++;
 
       final next = _currentIndex + 1;
       if (next >= _words.length) {
         // New pass: re-order with the updated hardness values.
-        final reordered = _applyOrder(_words, _orderMode);
+        // Drop relearn duplicates before re-ordering.
+        final seen = <String>{};
+        final unique = _words.where((w) => seen.add(w.deckKey)).toList();
+        final reordered = _applyOrder(unique, _orderMode);
         if (reordered.length > 1 && reordered.first.deckKey == word.deckKey) {
           reordered.add(reordered.removeAt(0));
         }
@@ -328,6 +345,7 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> {
               listId: _isDeckMode ? '' : widget.listId,
               listTitle: widget.listTitle,
               reviewedCount: _reviewedCount,
+              againCount: _againCount,
               hardCount: _hardCount,
               easyCount: _easyCount,
               goodCount: _goodCount,
@@ -459,21 +477,26 @@ class _FlashcardDetailsScreenState extends State<FlashcardDetailsScreen> {
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: AppTheme.shadowLifted,
                     ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
+                    child: const Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 12,
+                      runSpacing: 6,
                       children: [
+                        _HintChip(
+                          icon: Icons.arrow_downward_rounded,
+                          label: "Didn't know",
+                          color: AppTheme.coralMid,
+                        ),
                         _HintChip(
                           icon: Icons.arrow_back_rounded,
                           label: 'Hard',
-                          color: AppTheme.coralMid,
+                          color: AppTheme.amber,
                         ),
-                        SizedBox(width: 14),
                         _HintChip(
                           icon: Icons.arrow_upward_rounded,
                           label: 'Good',
                           color: AppTheme.indigoMid,
                         ),
-                        SizedBox(width: 14),
                         _HintChip(
                           icon: Icons.arrow_forward_rounded,
                           label: 'Easy',

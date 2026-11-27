@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/srs_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../screens/list_details_screen.dart';
@@ -147,7 +148,9 @@ class _CopyListModalState extends State<CopyListModal> {
         final wordData = Map<String, dynamic>.from(wordDoc.data())
           ..['hardness'] = 10
           ..remove('mastered')
-          ..remove('lastReviewed');
+          ..remove('lastReviewed')
+          // The copy starts with a fresh review schedule.
+          ..addAll(SrsService.newWordFields());
         batch.set(
           newListRef.collection('words').doc(),
           wordData,
